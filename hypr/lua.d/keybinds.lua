@@ -25,6 +25,7 @@ hl.bind(mod .. " + SHIFT + Up",    hl.dsp.window.resize({ x = 0, y = -48, relati
 hl.bind(mod .. " + SHIFT + Down",  hl.dsp.window.resize({ x = 0, y = 48, relative = true }),  { repeating = true, description = "Resize taller" })
 
 hl.bind(mod .. " + SPACE",   hl.dsp.exec_cmd("aether ipc launcher toggle"),       { description = "Toggle spotlight launcher" })
+hl.bind(mod .. " + TAB",     hl.dsp.exec_cmd("aether ipc overview toggle"),       { description = "Toggle workspace overview" })
 hl.bind(mod .. " + D",       hl.dsp.exec_cmd("aether ipc dashboard toggle"),      { description = "Toggle dashboard" })
 hl.bind(mod .. " + C",       hl.dsp.exec_cmd("aether ipc control-center toggle"), { description = "Toggle control center" })
 hl.bind(mod .. " + V",       hl.dsp.exec_cmd("aether ipc clipboard toggle"),      { description = "Toggle clipboard history" })
@@ -33,6 +34,9 @@ hl.bind(mod .. " + SLASH",   hl.dsp.exec_cmd("aether ipc keybinds toggle"),     
 hl.bind(mod .. " + COMMA",   hl.dsp.exec_cmd("aether ipc settings toggle"),       { description = "Open settings studio" })
 hl.bind(mod .. " + N",       hl.dsp.exec_cmd("aether ipc notifications toggle"),  { description = "Toggle notification drawer" })
 hl.bind(mod .. " + P",       hl.dsp.exec_cmd("aether ipc procmon toggle"),        { description = "Toggle process monitor" })
+hl.bind(mod .. " + S",       hl.dsp.exec_cmd("aether scratchpad"),                { description = "Toggle scratchpad drawer" })
+hl.bind(mod .. " + SHIFT + O", hl.dsp.exec_cmd("aether ocr"),                     { description = "Capture screen text via OCR" })
+hl.bind(mod .. " + SHIFT + C", hl.dsp.exec_cmd("aether colorpicker"),             { description = "Pick screen color swatch" })
 hl.bind(mod .. " + ALT + G", hl.dsp.exec_cmd("aether ipc gamemode toggle"),       { description = "Toggle game mode" })
 hl.bind(mod .. " + ALT + M", hl.dsp.exec_cmd("aether ipc focus toggle"),          { description = "Toggle focus mode" })
 hl.bind(mod .. " + L",       hl.dsp.exec_cmd("aether ipc lock"),                  { locked = true, description = "Lock session" })

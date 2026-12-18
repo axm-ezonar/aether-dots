@@ -1,109 +1,157 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly REPO_DIR
-readonly XDG_CFG="${XDG_CONFIG_HOME:-$HOME/.config}"
-readonly XDG_BIN="$HOME/.local/bin"
-readonly BACKUP_ROOT="$HOME/.config-backups"
+REPO_URL="https://github.com/axm-ezonar/aether-dots.git"
+DOTS_DIR="${AETHER_DOTS_DIR:-$HOME/aether-dots}"
+CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+LOCAL_BIN="$HOME/.local/bin"
+BACKUP_DIR="$HOME/.config-backups/pre-aether-$(date +%Y%m%d-%H%M%S)"
 
 log_ok()   { printf '[ok] %s\n' "$1"; }
-log_warn() { printf '[warn] %s\n' "$1" >&2; }
+log_warn() { printf '[warn] %s\n' "$1"; }
 log_err()  { printf '[err] %s\n' "$1" >&2; }
 
-backup_existing() {
-    local ts backup_dir target
-    ts="$(date +%Y%m%d-%H%M%S)"
-    backup_dir="$BACKUP_ROOT/pre-aether-$ts"
-    mkdir -p "$backup_dir"
+ensure_repo() {
+    if [[ -d "$DOTS_DIR/.git" ]]; then
+        log_ok "Using existing repository at $DOTS_DIR"
+        return
+    fi
+    if ! command -v git >/dev/null 2>&1; then
+        log_err "git is required to clone $REPO_URL"
+        exit 1
+    fi
+    git clone --depth 1 "$REPO_URL" "$DOTS_DIR"
+    log_ok "Cloned repository into $DOTS_DIR"
+}
 
-    for target in hypr quickshell/aether matugen kitty fish fastfetch btop gtk-3.0 gtk-4.0 qt5ct qt6ct starship.toml; do
-        if [ -e "$XDG_CFG/$target" ] && [ ! -L "$XDG_CFG/$target" ]; then
-            mkdir -p "$backup_dir/$(dirname "$target")"
-            cp -a "$XDG_CFG/$target" "$backup_dir/$target"
+install_dependencies() {
+    if ! command -v pacman >/dev/null 2>&1; then
+        log_warn "Non-Arch distribution detected; install Rust, GTK4, gtk4-layer-shell, and Hyprland tools manually"
+        return
+    fi
+
+    local pkgs=(
+        rust
+        pkgconf
+        gtk4
+        gtk4-layer-shell
+        cairo
+        gdk-pixbuf2
+        awww
+        mpvpaper
+        matugen
+        cliphist
+        wl-clipboard
+        grim
+        slurp
+        satty
+        wf-recorder
+        hyprpicker
+        hypridle
+        hyprsunset
+        tesseract
+        tesseract-data-eng
+        cava
+        fd
+        brightnessctl
+        playerctl
+        networkmanager
+        bluez-utils
+        kitty
+        fish
+        starship
+        fastfetch
+        btop
+        qt5ct
+        qt6ct
+    )
+
+    local missing=()
+    local pkg
+    for pkg in "${pkgs[@]}"; do
+        if ! pacman -Qi "$pkg" >/dev/null 2>&1; then
+            missing+=("$pkg")
         fi
     done
-    log_ok "backup stored in $backup_dir"
+
+    if [[ "${#missing[@]}" -gt 0 ]]; then
+        log_ok "Installing ${#missing[@]} missing packages via pacman"
+        sudo pacman -S --needed --noconfirm "${missing[@]}"
+    else
+        log_ok "All system dependencies already installed"
+    fi
 }
 
-link_entry() {
-    local src="$1" dst="$2"
+backup_and_link() {
+    local src="$1"
+    local dst="$2"
     mkdir -p "$(dirname "$dst")"
-    if [ -L "$dst" ]; then
+
+    if [[ -L "$dst" ]]; then
+        local target
+        target="$(readlink -f "$dst" || true)"
+        if [[ "$target" == "$(readlink -f "$src")" ]]; then
+            return
+        fi
         rm -f "$dst"
-    elif [ -e "$dst" ]; then
-        rm -rf "$dst"
+    elif [[ -e "$dst" ]]; then
+        mkdir -p "$BACKUP_DIR"
+        mv "$dst" "$BACKUP_DIR/$(basename "$dst")"
+        log_warn "Backed up existing $dst to $BACKUP_DIR"
     fi
+
     ln -s "$src" "$dst"
+    log_ok "Linked $dst -> $src"
 }
 
-build_native_assets() {
-    local qsb_bin
-    if command -v gcc >/dev/null 2>&1; then
-        gcc -O2 -Wall -Wextra \
-            "$REPO_DIR/quickshell/aether/tools/aether-vis.c" \
-            -o "$REPO_DIR/quickshell/aether/tools/aether-vis" -lm
-        log_ok "compiled aether-vis"
-    else
-        log_warn "gcc missing; skipping native audio visualizer build"
-    fi
-
-    qsb_bin="$(command -v qsb || echo /usr/lib/qt6/bin/qsb)"
-    if [ -x "$qsb_bin" ]; then
-        "$qsb_bin" --glsl "100 es,120,150" --hlsl 50 --msl 12 \
-            -o "$REPO_DIR/quickshell/aether/shaders/wallpaper_transition.frag.qsb" \
-            "$REPO_DIR/quickshell/aether/shaders/wallpaper_transition.frag"
-        log_ok "compiled wallpaper transition shader"
-    else
-        log_warn "qsb missing; skipping shader compilation"
+copy_if_missing() {
+    local src="$1"
+    local dst="$2"
+    mkdir -p "$(dirname "$dst")"
+    if [[ ! -e "$dst" ]]; then
+        cp -a "$src" "$dst"
+        log_ok "Seeded $dst"
     fi
 }
 
-install_links() {
-    chmod +x "$REPO_DIR/bin/aether" "$REPO_DIR/quickshell/aether/tools/"*.py
-    mkdir -p "$XDG_BIN" "$XDG_CFG/quickshell"
-
-    link_entry "$REPO_DIR/bin/aether" "$XDG_BIN/aether"
-    link_entry "$REPO_DIR/quickshell/aether" "$XDG_CFG/quickshell/aether"
-    link_entry "$REPO_DIR/hypr" "$XDG_CFG/hypr"
-    link_entry "$REPO_DIR/matugen" "$XDG_CFG/matugen"
-    link_entry "$REPO_DIR/kitty" "$XDG_CFG/kitty"
-    link_entry "$REPO_DIR/starship/starship.toml" "$XDG_CFG/starship.toml"
-    link_entry "$REPO_DIR/fastfetch" "$XDG_CFG/fastfetch"
-    link_entry "$REPO_DIR/btop" "$XDG_CFG/btop"
-    link_entry "$REPO_DIR/gtk-3.0" "$XDG_CFG/gtk-3.0"
-    link_entry "$REPO_DIR/gtk-4.0" "$XDG_CFG/gtk-4.0"
-
-    # Copy qt5ct/qt6ct base configs so runtime color_scheme_path edits stay outside git.
-    for ver in qt5ct qt6ct; do
-        if [ -L "$XDG_CFG/$ver" ]; then rm -f "$XDG_CFG/$ver"; fi
-        mkdir -p "$XDG_CFG/$ver/colors"
-        cp -f "$REPO_DIR/$ver/$ver.conf" "$XDG_CFG/$ver/$ver.conf"
-    done
-
-    mkdir -p "$XDG_CFG/fish"
-    link_entry "$REPO_DIR/fish/config.fish" "$XDG_CFG/fish/config.fish"
-    log_ok "symlinks installed under $XDG_CFG"
+build_rust_binaries() {
+    if ! command -v cargo >/dev/null 2>&1; then
+        log_err "cargo not found in PATH"
+        exit 1
+    fi
+    log_ok "Building aether-shell and aether release binaries"
+    cargo build --release --manifest-path "$DOTS_DIR/aether/Cargo.toml"
+    mkdir -p "$LOCAL_BIN"
+    install -m 0755 "$DOTS_DIR/aether/target/release/aether-shell" "$LOCAL_BIN/aether-shell"
+    install -m 0755 "$DOTS_DIR/aether/target/release/aether" "$LOCAL_BIN/aether"
+    log_ok "Installed binaries into $LOCAL_BIN"
 }
 
-sync_runtime() {
-    python3 "$XDG_CFG/quickshell/aether/tools/aether-config.py" sync >/dev/null
-    python3 "$XDG_CFG/quickshell/aether/tools/aether-theme.py" apply >/dev/null
-    python3 "$XDG_CFG/quickshell/aether/tools/aether-cursor.py" apply >/dev/null || true
-    log_ok "config, palette, and cursor synced"
+link_configs() {
+    backup_and_link "$DOTS_DIR/hypr" "$CONFIG_HOME/hypr"
+    backup_and_link "$DOTS_DIR/matugen" "$CONFIG_HOME/matugen"
+    backup_and_link "$DOTS_DIR/kitty" "$CONFIG_HOME/kitty"
+    backup_and_link "$DOTS_DIR/ghostty" "$CONFIG_HOME/ghostty"
+    backup_and_link "$DOTS_DIR/fish" "$CONFIG_HOME/fish"
+    backup_and_link "$DOTS_DIR/starship/starship.toml" "$CONFIG_HOME/starship.toml"
+    backup_and_link "$DOTS_DIR/fastfetch" "$CONFIG_HOME/fastfetch"
+    backup_and_link "$DOTS_DIR/btop" "$CONFIG_HOME/btop"
+    backup_and_link "$DOTS_DIR/gtk-3.0" "$CONFIG_HOME/gtk-3.0"
+    backup_and_link "$DOTS_DIR/gtk-4.0" "$CONFIG_HOME/gtk-4.0"
 
-    if [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ] && command -v hyprctl >/dev/null 2>&1; then
-        hyprctl reload >/dev/null 2>&1 || log_warn "hyprctl reload returned non-zero"
-        "$XDG_BIN/aether" reload
-    fi
+    # Copy Qt base configs so runtime absolute color_scheme_path edits never dirty git.
+    copy_if_missing "$DOTS_DIR/qt5ct/qt5ct.conf" "$CONFIG_HOME/qt5ct/qt5ct.conf"
+    copy_if_missing "$DOTS_DIR/qt6ct/qt6ct.conf" "$CONFIG_HOME/qt6ct/qt6ct.conf"
 }
 
 main() {
-    backup_existing
-    build_native_assets
-    install_links
-    sync_runtime
-    log_ok "aether installation complete"
+    ensure_repo
+    if [[ "${AETHER_SKIP_DEPS:-0}" != "1" ]]; then
+        install_dependencies
+    fi
+    build_rust_binaries
+    link_configs
+    log_ok "Aether installation complete. Ensure $LOCAL_BIN is in PATH and run: aether start"
 }
 
 main "$@"

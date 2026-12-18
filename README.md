@@ -1,71 +1,39 @@
-# aether-dots
+# Aether
 
-Modular Hyprland desktop shell (Quickshell / Qt6 / QML) and CachyOS/Arch Linux dotfiles repository.
-Built and tuned for 1080p @ 60Hz Intel UHD 620 hardware with touchscreen support, event-driven IPC/DBus/PipeWire backends, and automatic shader/animation culling.
+Pure-Rust Wayland desktop shell and modular CachyOS / Arch Hyprland dotfiles built with GTK4, `gtk4-layer-shell`, `gtk4-session-lock`, Cairo optics, Tokio IPC, and `zbus` DBus.
 
 ## Screenshots
 
-| Dashboard | Control Center |
-| :---: | :---: |
-| ![Dashboard](screenshots/dashboard.png) | ![Control Center](screenshots/control-center.png) |
+| Desktop, Top Bar & Floating Dock | Unified In-Place Dashboard |
+| --- | --- |
+| ![Desktop Top Bar and Dock](screenshots/01-desktop-bar-dock.png) | ![Unified Dashboard](screenshots/02-unified-dashboard.png) |
 
-| Settings Studio | Wallpaper Studio |
-| :---: | :---: |
-| ![Settings Studio](screenshots/settings.png) | ![Wallpaper Studio](screenshots/wallpapers.png) |
+| Unified Control Center | Dynamic Island Deck |
+| --- | --- |
+| ![Control Center](screenshots/03-control-center.png) | ![Dynamic Island](screenshots/04-dynamic-island.png) |
 
-| Spotlight Launcher | Dynamic Island |
-| :---: | :---: |
-| ![Spotlight Launcher](screenshots/launcher.png) | ![Dynamic Island](screenshots/island.png) |
+| Color Palette Studio (Live OKLCH Sync) | Cursor Studio |
+| --- | --- |
+| ![Color Palette Studio](screenshots/07-color-palette-studio.png) | ![Cursor Studio](screenshots/08-cursor-studio.png) |
 
-## Repository Structure
+## Architecture
 
-```text
-aether-dots/
-├── install.sh                  Idempotent backup, asset build, and symlink installer
-├── bin/aether                  CLI and IPC controller (~/.local/bin/aether)
-├── quickshell/aether/
-│   ├── shell.qml               ShellRoot entrypoint with lazy-loaded overlays
-│   ├── config.toml             Single-source hot-reloaded configuration
-│   ├── theme/                  8pt spacing grid, concentric radii, 4-step elevation, motion curves
-│   ├── services/               Typed Quickshell singletons (Hyprland, PipeWire, MPRIS, UPower, PAM)
-│   ├── components/             Atomic QML primitives (Surface, Icon, ToggleRow, SliderRow, TabRail)
-│   ├── modules/                Bar, Dynamic Island, Dock, Dashboard, Control Center, Launcher,
-│   │                           Clipboard, Process Monitor, Keybinds, Region Capture, Lockscreen,
-│   │                           Wallpaper Studio, and per-page Settings Studio
-│   ├── shaders/                Qt6 GLSL wallpaper transition shader (radial, wave, dissolve, fade)
-│   └── tools/                  Native C PipeWire visualizer (aether-vis.c) and Python backends
-├── hypr/                       Modular Hyprland suite (conf.d/*.conf + lua.d/*.lua),
-│                               hypridle.conf, hyprsunset.conf, and 5 GLSL screen shaders
-├── matugen/                    Material 3 palette templates for shell, WM, terminal, GTK, Qt, btop
-├── kitty/                      Auto-themed Kitty terminal configuration
-├── fish/                       Interactive Fish configuration and dynamic palette hook
-├── starship/                   Minimal prompt configuration
-├── fastfetch/                  System fetch layout
-├── btop/                       Themed btop configuration
-├── gtk-3.0/ & gtk-4.0/         Synced GTK palette, font, and cursor settings
-└── qt5ct/ & qt6ct/             Synced Qt palette and font configuration
-```
+Aether is organized as a 4-crate Cargo workspace (`aether/`) alongside modular system dotfiles:
 
-## Architecture Notes
+- `aether-core`: Atomic TOML config with hot-reload and versioned snapshots, perceptual OKLCH dominant-hue wallpaper extractor, 26 curated color palettes, `matugen` and direct app theme sync, async Hyprland UNIX socket IPC (supports both Hyprland 0.57+ `hyprland.lua` and `hyprland.conf`), `zbus` DBus Notifications daemon, MPRIS + synced lyrics (`lrclib.net`), PipeWire audio engine, ThinkPad `BAT0` charge threshold control, Wallhaven search, cursor/icon/font scanners, and UNIX IPC protocol.
+- `aether-ui`: Liquid Glass Cairo optical renderer (refractive lens rim, `1px` specular edge, pointer sheen, wallpaper luminance tinting, concentric radii), demand-driven 60Hz VSync critically damped springs, custom vector icons (rounded-capsule battery in 4 styles, Wi-Fi, volume, bell, app glyphs), sparklines, and 4-mode audio spectrum visualizer.
+- `aether-shell`: Single unified top `wlr-layer-shell` surface with locked `exclusive_zone` and dynamic Cairo Wayland input-region masking so Dashboard, Control Center, Calendar, Notification Center, Audio Mixer, Clipboard, Process Monitor, and Dynamic Island expand in-place with zero separate WM windows; plus Floating Dock, Spotlight Command Palette (`=`, `>`, `@`, `/`, `!`, `:`), Workspace Overview, Keybind Cheat Sheet, OSD/Toasts, Eyedropper swatch pill, Wallpaper-layer Widgets, `gtk4-session-lock` lockscreen, and the 26-page Settings Studio.
+- `aether-cli`: Fast `aether` IPC CLI binary (`~/.local/bin/aether`).
 
-- **Design Tokens:** 8pt spacing scale (`4, 8, 12, 16, 20, 24, 32`), concentric corner radius derivation (`max(4, outer - padding)`), 4-level tonal elevation (`surfaceBase`, `surfaceRaised`, `surfaceOverlay`, `surfaceInteractive`), `Inter` UI typography, `JetBrainsMono Nerd Font` with OpenType tabular numerals (`tnum`) on telemetry/clocks, and `Material Symbols Rounded` vector icons.
-- **Performance & Culling:** Heavy overlays mount on demand via `LazyLoader`. The GLSL wallpaper transition shader only renders during active transitions. The 24-band C PipeWire spectrum analyzer (`aether-vis`) is spawned only while the expanded island or dashboard is open and audio is playing. Video wallpapers pause automatically on battery, fullscreen, Game Mode, or Focus Mode.
-- **Dynamic Theming:** `aether-theme.py` extracts Material 3 palettes via `matugen` (`Adaptive`) or applies built-in curated palettes (`Obsidian`, `Slate`, `Dusk`, `Parchment`, `Ember`) across light and dark modes, updating the shell, Hyprland borders, Kitty, Fish, btop, GTK3/4, and Qt5ct/Qt6ct atomically.
-- **Cursor Sync:** `aether-cursor.py` switches installed cursor themes and sizes live across `hyprctl setcursor`, `gsettings`, `gtk-3.0/settings.ini`, `gtk-4.0/settings.ini`, and Hyprland startup env vars.
+## Install (Arch / CachyOS)
 
-## Dependencies (CachyOS / Arch)
+Run directly from GitHub:
 
 ```bash
-sudo pacman -S --needed \
-  hyprland quickshell qt6-declarative qt6-multimedia qt6-shadertools qt6-svg qt6-tools \
-  matugen pipewire wireplumber wl-clipboard grim satty wf-recorder wlsunset \
-  brightnessctl playerctl networkmanager bluez-utils power-profiles-daemon \
-  kitty fish fastfetch btop qt5ct qt6ct jq python gcc
+curl -fsSL https://raw.githubusercontent.com/axm-ezonar/aether-dots/main/install.sh | bash
 ```
 
-Fonts used by default: `Inter` (static weights), `JetBrainsMono Nerd Font`, and `Material Symbols Rounded`.
-
-## Installation
+Or clone and install manually:
 
 ```bash
 git clone https://github.com/axm-ezonar/aether-dots.git ~/aether-dots
@@ -73,45 +41,72 @@ cd ~/aether-dots
 ./install.sh
 ```
 
-`install.sh` backs up any non-symlinked directories under `~/.config/` to `~/.config-backups/pre-aether-<timestamp>/`, compiles `aether-vis` and `wallpaper_transition.frag.qsb`, creates symlinks, syncs the initial palette and cursor, and reloads Hyprland + Aether.
+Ensure `~/.local/bin` is on your `PATH`, reload Hyprland (`hyprctl reload`), and start the shell:
+
+```bash
+aether start
+```
 
 ## Keybinds
 
-| Binding | Action |
-| :--- | :--- |
-| `SUPER + SPACE` | Spotlight launcher (apps, `=math`, `>shell`, `g`/`gh`/`aw`/`yt`/`ddg` search, wallpapers) |
-| `SUPER + D` / top-edge swipe | Dashboard (media, spectrum, sparklines, Open-Meteo weather, calendar) |
-| `SUPER + C` / right-edge swipe | Control center (Wi-Fi, Bluetooth, PipeWire mixer/EQ/balance/mono, night light, shaders) |
-| `SUPER + V` | Clipboard history (text and image thumbnails, pin, delete) |
-| `SUPER + W` | Wallpaper studio (grid and gallery views, favorites, transitions, palettes) |
-| `SUPER + ,` | Settings studio (appearance, bar, cursor, display/idle, lockscreen, plugins, snapshots) |
-| `SUPER + /` | Searchable keybind reference |
-| `SUPER + P` | Live process monitor |
-| `SUPER + N` | Notification history drawer |
-| `SUPER + ALT + G` | Game mode (disables blur, rounding, shadows, animations, gaps; restores on toggle) |
-| `SUPER + ALT + M` | Focus mode (minimal zero-gap profile; restores on toggle) |
-| `SUPER + SHIFT + Scroll` / `Z` | Display zoom in, out, and reset |
-| `Print` / `SHIFT + Print` | Region screenshot / region screenshot with Satty annotation |
-| `SUPER + Print` | Full-screen screenshot |
+| Shortcut | Action |
+| --- | --- |
+| `SUPER + SPACE` | Spotlight Command Palette (`=calc`, `>shell`, `@window`, `/file`, `!clip`, `:symbol`) |
+| `SUPER + TAB` | Visual Workspace Overview |
+| `SUPER + D` | Unified Dashboard drop-down |
+| `SUPER + C` | Unified Control Center drop-down |
+| `SUPER + V` | Clipboard history (`cliphist`) |
+| `SUPER + W` | Adaptive Wallpaper Studio |
+| `SUPER + N` | Notification Center drawer |
+| `SUPER + P` | Process Monitor drop-down |
+| `SUPER + ,` | 26-page Aether Settings Studio |
+| `SUPER + /` | Searchable Keybind Cheat Sheet |
+| `SUPER + S` | Toggle Scratchpad drawer |
+| `SUPER + SHIFT + O` | Region Screen OCR (`grim` + `slurp` + `tesseract`) |
+| `SUPER + SHIFT + C` | Eyedropper Color Picker (`hyprpicker`, HEX/RGB/HSL/OKLCH) |
+| `SUPER + SHIFT + Scroll` | Adaptive cursor zoom in / out |
+| `SUPER + SHIFT + Z` | Reset display zoom to `1.00x` |
+| `SUPER + ALT + G` | Toggle Game Mode (strips blur, shadows, gaps, animations, visualizers) |
+| `SUPER + ALT + M` | Toggle Deep Focus Mode |
+| `SUPER + L` | Lock session (`gtk4-session-lock`) |
+| `Print` / `SHIFT + Print` | Region screenshot / annotate in `satty` |
 | `SUPER + SHIFT + R` | Toggle `wf-recorder` screen recording |
-| `SUPER + L` | Session lock (`WlSessionLock` with PAM and `fprintd`) |
-| `SUPER + R` | Reload shell |
 
 ## CLI Reference
 
-```bash
+```text
 aether start | stop | reload | status
-aether rollback [snapshot]
-aether ipc <launcher|dashboard|control-center|clipboard|wallpaper|keybinds|settings|procmon|notifications> [toggle|open]
-aether ipc <gamemode|focus> [toggle|on|off]
-aether ipc theme <adaptive|obsidian|slate|dusk|parchment|ember|dark|light>
-aether ipc shader <none|vibrance|warm|crt|grayscale|colorblind>
-aether ipc cursor <theme> [size]
-aether ipc screenshot <region|window|full> [--edit]
-aether ipc record toggle
-aether ipc lock
+aether ipc <dashboard|control-center|launcher|overview|clipboard|notifications|procmon|keybinds|island> toggle
+aether ipc settings [page-id]
+aether ipc wallpaper open | <path> | sync
+aether ipc theme <light|dark|wallpaper|preset-id>
+aether ipc theme style <liquid-glass|frosted-crystal|minimal-pills|edge-to-edge|editorial-matte|oled-contrast|compact-pro|translucent-clean>
+aether ipc shader <normal|vibrance|warm|blue-light|grayscale|high-contrast|crt|colorblind>
+aether ipc gamemode toggle | focus toggle | lock
 aether zoom <in|out|reset>
+aether volume <raise|lower|mute|mic-mute>
+aether brightness <raise|lower>
+aether ocr | colorpicker | scratchpad [name] | rollback [snapshot]
 ```
+
+## Dependencies
+
+Core runtime packages installed by `install.sh` on Arch / CachyOS:
+
+| Category | Packages |
+| --- | --- |
+| Build & UI | `rust`, `pkgconf`, `gtk4`, `gtk4-layer-shell`, `cairo`, `gdk-pixbuf2` |
+| Wayland Utilities | `awww`, `mpvpaper`, `matugen`, `cliphist`, `wl-clipboard`, `hypridle`, `hyprsunset`, `hyprpicker` |
+| Capture & Tools | `grim`, `slurp`, `satty`, `wf-recorder`, `tesseract`, `tesseract-data-eng`, `fd`, `cava` |
+| System & CLI | `brightnessctl`, `playerctl`, `networkmanager`, `bluez-utils`, `kitty`, `fish`, `starship`, `fastfetch`, `btop`, `qt5ct`, `qt6ct` |
+
+## Hardware Notes
+
+Tuned for Intel UHD 620 @ 1920x1080 60Hz (ThinkPad T14s):
+- Compositor blur defaults to `size = 5`, `passes = 2`, `new_optimizations = true`, `xray = false`.
+- Frame clock callbacks stop automatically once springs settle; PipeWire spectrum stops when hidden or when a fullscreen app is active.
+- Video wallpapers auto-pause on battery and fullscreen.
+- ThinkPad charge thresholds (`/sys/class/power_supply/BAT0/charge_control_end_threshold`) are exposed directly in Settings Studio page 26.
 
 ## License
 

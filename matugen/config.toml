@@ -3,7 +3,7 @@ reload_apps = false
 
 [templates.aether_palette]
 input_path = "~/.config/matugen/templates/palette.json"
-output_path = "~/.config/quickshell/aether/palette.json"
+output_path = "~/.local/share/aether/matugen-palette.json"
 
 [templates.hypr_conf]
 input_path = "~/.config/matugen/templates/hypr-colors.conf"
