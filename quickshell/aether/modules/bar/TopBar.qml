@@ -131,7 +131,7 @@ PanelWindow {
                 spacing: Tokens.s2
                 TelemetryGroup {}
                 Rectangle {
-                    width: 1
+                    Layout.preferredWidth: 1
                     Layout.preferredHeight: 16
                     color: Palette.borderHairline
                 }
