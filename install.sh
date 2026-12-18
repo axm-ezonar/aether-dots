@@ -73,8 +73,13 @@ install_links() {
     link_entry "$REPO_DIR/btop" "$XDG_CFG/btop"
     link_entry "$REPO_DIR/gtk-3.0" "$XDG_CFG/gtk-3.0"
     link_entry "$REPO_DIR/gtk-4.0" "$XDG_CFG/gtk-4.0"
-    link_entry "$REPO_DIR/qt5ct" "$XDG_CFG/qt5ct"
-    link_entry "$REPO_DIR/qt6ct" "$XDG_CFG/qt6ct"
+
+    # Copy qt5ct/qt6ct base configs so runtime color_scheme_path edits stay outside git.
+    for ver in qt5ct qt6ct; do
+        if [ -L "$XDG_CFG/$ver" ]; then rm -f "$XDG_CFG/$ver"; fi
+        mkdir -p "$XDG_CFG/$ver/colors"
+        cp -f "$REPO_DIR/$ver/$ver.conf" "$XDG_CFG/$ver/$ver.conf"
+    done
 
     mkdir -p "$XDG_CFG/fish"
     link_entry "$REPO_DIR/fish/config.fish" "$XDG_CFG/fish/config.fish"
