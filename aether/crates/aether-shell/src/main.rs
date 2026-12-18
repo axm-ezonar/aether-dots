@@ -32,6 +32,8 @@ use gtk4::{Application, CssProvider, STYLE_PROVIDER_PRIORITY_APPLICATION};
 use std::cell::RefCell;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
@@ -66,6 +68,11 @@ enum ShellEvent {
 }
 
 fn main() {
+    // Mesa Iris OpenGL ES (ngl) avoids Intel Gen9.5 ANV Vulkan frame-pacing stutter with layer-shell blur.
+    if std::env::var_os("GSK_RENDERER").is_none() {
+        // SAFETY: Called on the main thread before GTK/GLib spawns any worker threads.
+        unsafe { std::env::set_var("GSK_RENDERER", "ngl") };
+    }
     let app = Application::builder()
         .application_id("dev.aether.shell")
         .build();
@@ -124,8 +131,13 @@ fn on_activate(app: &Application) {
         st.refresh_callbacks.push(Box::new(move || wid_reb()));
     }
 
+    let hide_empty_flag = Arc::new(AtomicBool::new(state.borrow().config.workspaces.hide_empty));
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<ShellEvent>();
-    spawn_background_runtime(ev_tx.clone(), &state.borrow().config);
+    spawn_background_runtime(
+        ev_tx.clone(),
+        &state.borrow().config,
+        Arc::clone(&hide_empty_flag),
+    );
 
     // Reactive GTK4 main-loop receiver (ZERO blocking I/O on GTK thread!)
     {
@@ -263,6 +275,7 @@ fn on_activate(app: &Application) {
                         let fresh = AetherConfig::load();
                         let changed = st_ref.borrow().config != fresh;
                         if changed {
+                            hide_empty_flag.store(fresh.workspaces.hide_empty, Ordering::Relaxed);
                             {
                                 let mut st = st_ref.borrow_mut();
                                 st.config = fresh;
@@ -754,26 +767,37 @@ fn handle_ipc_request(
     }
 }
 
-fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: &AetherConfig) {
+fn spawn_background_runtime(
+    ev_tx: mpsc::UnboundedSender<ShellEvent>,
+    init_cfg: &AetherConfig,
+    hide_empty_flag: Arc<AtomicBool>,
+) {
     let wx_loc = init_cfg.dashboard.weather_location.clone();
     let wx_lat = init_cfg.dashboard.weather_lat;
     let wx_lon = init_cfg.dashboard.weather_lon;
     let wx_units = init_cfg.dashboard.weather_units.clone();
-    let hide_empty_init = init_cfg.workspaces.hide_empty;
 
-    // Config file watcher thread
+    // Config file watcher thread: strictly reacts to Modify/Create events (NEVER Access/Read!)
+    // so reading config.toml can never create a self-triggering inotify spin loop.
     {
         let tx_w = ev_tx.clone();
         thread::spawn(move || {
             let Ok((_watcher, rx)) = watch_config() else {
                 return;
             };
+            let mut last_sent = std::time::Instant::now() - Duration::from_secs(5);
             for ev in rx.into_iter().flatten() {
+                let is_write = ev.kind.is_modify() || ev.kind.is_create();
+                if !is_write {
+                    continue;
+                }
                 if ev
                     .paths
                     .iter()
                     .any(|p| p.file_name().and_then(|n| n.to_str()) == Some("config.toml"))
+                    && last_sent.elapsed() >= Duration::from_millis(250)
                 {
+                    last_sent = std::time::Instant::now();
                     let _ = tx_w.send(ShellEvent::ConfigDiskChanged);
                 }
             }
@@ -829,18 +853,26 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
         };
 
         rt.block_on(async move {
-            // 1. Hyprland .socket2.sock listener querying snapshots off the GTK thread
+            // 1. Hyprland .socket2.sock listener coalescing rapid event bursts into one snapshot
             {
                 let (htx, mut hrx) = mpsc::unbounded_channel();
                 tokio::spawn(run_event_listener(htx));
                 let tx_h = ev_tx.clone();
+                let hide_flag = Arc::clone(&hide_empty_flag);
                 tokio::spawn(async move {
-                    while let Some(ev) = hrx.recv().await {
-                        let fs_changed = matches!(ev, HyprEvent::FullscreenChanged(_));
-                        let hide_empty = AetherConfig::load().workspaces.hide_empty;
+                    while let Some(first_ev) = hrx.recv().await {
+                        let mut fs_changed = matches!(first_ev, HyprEvent::FullscreenChanged(_));
+                        // Drain bursty events emitted within the same 16ms compositor frame.
+                        tokio::time::sleep(Duration::from_millis(16)).await;
+                        while let Ok(extra) = hrx.try_recv() {
+                            if matches!(extra, HyprEvent::FullscreenChanged(_)) {
+                                fs_changed = true;
+                            }
+                        }
+                        let hide_empty = hide_flag.load(Ordering::Relaxed);
                         let snap = tokio::task::spawn_blocking(move || query_snapshot(hide_empty))
                             .await
-                            .unwrap_or_else(|_| query_snapshot(hide_empty_init));
+                            .unwrap_or_else(|_| query_snapshot(hide_empty));
                         if tx_h.send(ShellEvent::HyprUpdate(snap, fs_changed)).is_err() {
                             break;
                         }

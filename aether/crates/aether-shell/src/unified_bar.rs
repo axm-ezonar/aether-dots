@@ -68,7 +68,9 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
         )
     };
     window.set_exclusive_zone(init_bar_h + init_margin_top);
-    window.set_default_size(init_mon_w, 640);
+    // Keep the collapsed layer-shell surface strictly to the compact bar height (~48px)
+    // so Hyprland never blurs 640px of desktop behind it on Intel UHD 620.
+    window.set_default_size(init_mon_w, init_bar_h + init_margin_top + 2);
 
     let open_settings_cb: SettingsOpener = Rc::new(RefCell::new(None));
     let open_launcher_cb: ActionSlot = Rc::new(RefCell::new(None));
@@ -243,7 +245,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             last_exp.set(Some(expanded));
 
             let mon_w = win_ref.width().max(st.hypr.monitor_width).max(1280);
-            let bar_total_h = st.config.bar.height + st.config.bar.margin_top + 4;
+            let bar_total_h = st.config.bar.height + st.config.bar.margin_top + 2;
             let region = if expanded {
                 Region::create_rectangle(&RectangleInt::new(0, 0, mon_w, 640))
             } else {
@@ -341,6 +343,18 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 rev_ref.set_reveal_child(false);
                 win_ref.set_keyboard_mode(KeyboardMode::None);
                 geom_ref.set((0.0, 0.0, 0.0));
+                let (mon_w, bar_total_h) = {
+                    let st = st_ref.borrow();
+                    (
+                        win_ref.width().max(st.hypr.monitor_width).max(1280),
+                        st.config.bar.height + st.config.bar.margin_top + 2,
+                    )
+                };
+                while let Some(child) = dh_ref.first_child() {
+                    dh_ref.remove(&child);
+                }
+                dh_ref.set_size_request(0, 0);
+                win_ref.set_default_size(mon_w, bar_total_h);
                 upd_reg(true);
                 return;
             }
@@ -357,14 +371,16 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 DropdownKind::None => (0, 0, 0.5, KeyboardMode::None),
             };
 
-            let (mh, mon_w) = {
+            let (mh, mon_w, bar_total_h) = {
                 let st = st_ref.borrow();
                 (
                     st.config.bar.margin_horizontal,
                     win_ref.width().max(st.hypr.monitor_width).max(1280),
+                    st.config.bar.height + st.config.bar.margin_top + 2,
                 )
             };
 
+            win_ref.set_default_size(mon_w, (bar_total_h + dh + 24).min(640));
             dh_ref.set_size_request(dw, dh);
             let dx = if (align_x - 0.5f64).abs() < 0.05 {
                 rev_ref.set_halign(Align::Center);
@@ -386,6 +402,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             let close_self: Rc<dyn Fn()> = {
                 let st_c = Rc::clone(&st_ref);
                 let rev_c = rev_ref.clone();
+                let dh_c = dh_ref.clone();
                 let win_c = win_ref.clone();
                 let upd_c = Rc::clone(&upd_reg);
                 let geom_c = Rc::clone(&geom_ref);
@@ -402,8 +419,20 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                         btn.add_css_class("aether-bar-pill");
                     }
                     rev_c.set_reveal_child(false);
+                    while let Some(child) = dh_c.first_child() {
+                        dh_c.remove(&child);
+                    }
+                    dh_c.set_size_request(0, 0);
                     win_c.set_keyboard_mode(KeyboardMode::None);
                     geom_c.set((0.0, 0.0, 0.0));
+                    let (mw, bh) = {
+                        let st = st_c.borrow();
+                        (
+                            win_c.width().max(st.hypr.monitor_width).max(1280),
+                            st.config.bar.height + st.config.bar.margin_top + 2,
+                        )
+                    };
+                    win_c.set_default_size(mw, bh);
                     upd_c(true);
                 })
             };
@@ -725,7 +754,9 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             }
 
             ctrl_ref.borrow().queue_telemetry_draw();
-            canvas_ref.queue_draw();
+            if need_full_layout {
+                canvas_ref.queue_draw();
+            }
             upd_reg(false);
         })
     };
