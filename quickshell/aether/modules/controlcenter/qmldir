@@ -1,0 +1,4 @@
+ControlCenter 1.0 ControlCenter.qml
+AudioTab 1.0 AudioTab.qml
+NetworkTab 1.0 NetworkTab.qml
+DisplayTab 1.0 DisplayTab.qml
