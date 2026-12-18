@@ -1,0 +1,20 @@
+[package]
+name = "aether-shell"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+aether-core.workspace = true
+aether-ui.workspace = true
+cairo.workspace = true
+chrono.workspace = true
+gdk4.workspace = true
+gio.workspace = true
+glib.workspace = true
+gtk4.workspace = true
+gtk4-layer-shell.workspace = true
+gtk4-session-lock.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+zbus.workspace = true
