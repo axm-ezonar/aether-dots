@@ -1,0 +1,117 @@
+[general]
+profile = "glass"
+rounding = 12
+font_sans = "Inter"
+font_mono = "JetBrainsMono Nerd Font"
+font_icons = "Material Symbols Rounded"
+animations_enabled = true
+touch_mode = true
+
+[theme]
+mode = "dark"
+preset = "adaptive"
+matugen_scheme = "scheme-expressive"
+glass_opacity = 0.78
+border_opacity = 0.14
+blur_enabled = true
+
+[cursor]
+theme = "Bibata-Modern-Classic"
+size = 24
+
+[display]
+screen_shader = "none"
+idle_dim_sec = 240
+idle_lock_sec = 360
+idle_dpms_sec = 480
+
+[wallpaper]
+directory = "~/Pictures/Wallpapers"
+current = "~/Pictures/Wallpapers/daniel-leone-v7daTKlZzaw-unsplash.jpg"
+transition = "radial"
+transition_ms = 600
+favorites = []
+video_pause_on_battery = true
+video_pause_on_fullscreen = true
+cache_max_mb = 100
+
+[bar]
+enabled = true
+height = 40
+floating = true
+margin = 8
+autohide = false
+modules_left = ["launcher", "workspaces", "active_window"]
+modules_center = ["dynamic_island"]
+modules_right = ["telemetry", "wellbeing", "tray", "audio", "network", "battery", "clock", "control_btn"]
+hidden_modules = []
+
+[bar.module_accents]
+launcher = ""
+workspaces = ""
+active_window = ""
+dynamic_island = ""
+telemetry = ""
+wellbeing = ""
+audio = ""
+network = ""
+battery = ""
+clock = ""
+control_btn = ""
+
+[dock]
+enabled = true
+autohide = true
+height = 56
+icon_size = 36
+magnification = 1.28
+pinned_apps = ["kitty", "brave-origin", "vesktop", "antigravity"]
+
+[dashboard]
+weather_city = "Auto"
+weather_lat = 0.0
+weather_lon = 0.0
+
+[gamma]
+enabled = false
+temperature = 6500
+night_temperature = 4000
+auto_schedule = false
+sunrise = "07:00"
+sunset = "20:00"
+
+[notifications]
+dnd = false
+timeout_ms = 5000
+max_toasts = 4
+history_limit = 50
+
+[wellbeing]
+enabled = true
+daily_goal_minutes = 360
+
+[lockscreen]
+show_clock = true
+show_date = true
+show_weather = true
+show_media = true
+show_fprint = true
+clock_align = "center"
+clock_y_ratio = 0.24
+clock_size = 84
+clock_format = "HH:mm"
+blur_radius = 48
+
+[plugins]
+visualizer = true
+screentime = true
+weather = true
+clipboard = true
+dock = true
+notifications = true
+osd = true
+touch_gestures = true
+
+[modes]
+game_mode = false
+focus_mode = false
