@@ -4,3 +4,14 @@ aether/target/
 .DS_Store
 *~
 screenshots/tmp/
+btop/themes/
+fish/conf.d/aether_theme.fish
+ghostty/colors.conf
+gtk-3.0/aether.css
+gtk-3.0/colors.css
+gtk-4.0/aether.css
+gtk-4.0/colors.css
+kitty/colors.conf
+kitty/theme.conf
+qt5ct/colors/
+qt6ct/colors/
