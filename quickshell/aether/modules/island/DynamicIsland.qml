@@ -23,8 +23,8 @@ PanelWindow {
     readonly property int topOffset: (Config.barFloating && !Tokens.sharp) ? (Config.barMargin + Tokens.s1) : Tokens.s1
 
     margins.top: topOffset
-    implicitWidth: expanded ? 432 : (ShellState.isRecording ? 188 : (ShellState.islandNoticeActive ? 296 : (MediaService.hasPlayer ? 248 : 164)))
-    implicitHeight: expanded ? (MediaService.hasPlayer ? 188 : 132) : 32
+    implicitWidth: expanded ? 432 : (ShellState.isRecording ? 188 : (ShellState.islandNoticeActive ? 296 : (MediaService.hasPlayer ? 248 : 148)))
+    implicitHeight: expanded ? (MediaService.hasPlayer ? (MediaService.length > 0 ? 188 : 148) : 124) : 32
 
     Behavior on implicitWidth {
         enabled: Motion.enabled

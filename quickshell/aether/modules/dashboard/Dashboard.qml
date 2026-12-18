@@ -85,17 +85,31 @@ PanelWindow {
                 Layout.fillHeight: true
                 spacing: Tokens.s4
 
-                MediaCard { Layout.preferredWidth: 312; Layout.fillHeight: true; active: root.isOpen }
+                MediaCard {
+                    Layout.fillWidth: false
+                    Layout.minimumWidth: 304
+                    Layout.preferredWidth: 304
+                    Layout.maximumWidth: 304
+                    Layout.fillHeight: true
+                    active: root.isOpen
+                }
 
                 ColumnLayout {
                     Layout.fillWidth: true
+                    Layout.minimumWidth: 340
                     Layout.fillHeight: true
                     spacing: Tokens.s3
                     TelemetryCard { Layout.fillWidth: true; Layout.preferredHeight: 204; active: root.isOpen }
                     WeatherCard { Layout.fillWidth: true; Layout.fillHeight: true }
                 }
 
-                CalendarCard { Layout.preferredWidth: 264; Layout.fillHeight: true }
+                CalendarCard {
+                    Layout.fillWidth: false
+                    Layout.minimumWidth: 256
+                    Layout.preferredWidth: 256
+                    Layout.maximumWidth: 256
+                    Layout.fillHeight: true
+                }
             }
         }
     }

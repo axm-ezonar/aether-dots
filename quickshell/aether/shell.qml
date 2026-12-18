@@ -21,6 +21,7 @@ ShellRoot {
 
         function togglePanel(name: string) { ShellState.togglePanel(name); }
         function openPanel(name: string) { ShellState.openPanel(name); }
+        function setIslandExpanded(expanded: bool) { ShellState.islandExpanded = expanded; }
         function closeAll() { ShellState.closeAll(); }
         function showOsd(kind: string, label: string, value: string) { ShellState.showOsd(kind, label, parseInt(value, 10) || 0); }
 

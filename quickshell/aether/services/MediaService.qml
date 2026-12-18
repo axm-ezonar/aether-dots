@@ -16,7 +16,7 @@ Singleton {
         return players[0] || null;
     }
 
-    readonly property bool hasPlayer: activePlayer !== null
+    readonly property bool hasPlayer: activePlayer !== null && (isPlaying || Boolean(activePlayer.trackTitle && activePlayer.trackTitle.trim().length > 0))
     readonly property bool isPlaying: activePlayer ? activePlayer.isPlaying : false
     readonly property string title: (activePlayer && activePlayer.trackTitle) ? activePlayer.trackTitle : "Nothing Playing"
     readonly property string artist: (activePlayer && activePlayer.trackArtist) ? activePlayer.trackArtist : ""

@@ -30,13 +30,14 @@ ColumnLayout {
                 anchors.fill: parent
                 source: MediaService.artUrl
                 fillMode: Image.PreserveAspectCrop
-                visible: MediaService.artUrl !== ""
+                visible: MediaService.hasPlayer && MediaService.artUrl !== ""
             }
             Icon {
                 anchors.centerIn: parent
-                visible: MediaService.artUrl === ""
-                name: "music_note"
+                visible: !(MediaService.hasPlayer && MediaService.artUrl !== "")
+                name: MediaService.hasPlayer ? "music_note" : (SystemService.weather.icon || "partly_cloudy_day")
                 size: Tokens.iconXl
+                filled: true
                 color: Colors.fgOnAccentContainer
             }
         }

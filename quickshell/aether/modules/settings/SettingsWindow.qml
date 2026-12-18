@@ -53,7 +53,10 @@ PanelWindow {
             spacing: Tokens.s4
 
             ColumnLayout {
+                Layout.fillWidth: false
+                Layout.minimumWidth: 208
                 Layout.preferredWidth: 208
+                Layout.maximumWidth: 208
                 Layout.fillHeight: true
                 spacing: Tokens.s3
 
@@ -95,6 +98,7 @@ PanelWindow {
 
             Loader {
                 Layout.fillWidth: true
+                Layout.minimumWidth: 560
                 Layout.fillHeight: true
                 source: root.pageUrlMap[root.activePage] || root.pageUrlMap.appearance
             }

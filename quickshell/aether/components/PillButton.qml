@@ -16,8 +16,20 @@ Rectangle {
     signal clicked()
     signal rightClicked()
 
+    readonly property int padH: compact ? Tokens.s3 : Tokens.s4
+    readonly property int iconPx: compact ? Tokens.iconSm : Tokens.iconMd
+    readonly property int gapPx: (icon !== "" && text !== "") ? Tokens.s2 : 0
+
+    TextMetrics {
+        id: tm
+        font.family: Tokens.fontSans
+        font.pixelSize: root.compact ? Tokens.textSm : Tokens.textMd
+        font.weight: root.active ? Font.DemiBold : Font.Medium
+        text: root.text
+    }
+
     implicitHeight: minHeight
-    implicitWidth: contentRow.implicitWidth + (compact ? Tokens.s4 : Tokens.s5)
+    implicitWidth: padH * 2 + (icon !== "" ? iconPx : 0) + gapPx + (text !== "" ? Math.ceil(tm.advanceWidth) + 4 : 0)
     radius: pill ? Tokens.radiusPill : Tokens.radiusControl
 
     color: {
@@ -34,27 +46,31 @@ Rectangle {
     Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
     RowLayout {
-        id: contentRow
-        anchors.centerIn: parent
-        spacing: (root.icon !== "" && root.text !== "") ? Tokens.s2 : 0
+        anchors.fill: parent
+        anchors.leftMargin: root.padH
+        anchors.rightMargin: root.padH
+        spacing: root.gapPx
 
         Icon {
             visible: root.icon !== ""
+            Layout.alignment: Qt.AlignVCenter | (root.text === "" ? Qt.AlignHCenter : Qt.AlignLeft)
             name: root.icon
-            size: root.compact ? Tokens.iconSm : Tokens.iconMd
+            size: root.iconPx
             filled: root.active
             color: root.active ? Colors.fgOnAccent : root.accent
         }
 
         Text {
             visible: root.text !== ""
+            Layout.fillWidth: true
+            Layout.alignment: Qt.AlignVCenter
+            horizontalAlignment: root.icon === "" ? Text.AlignHCenter : Text.AlignLeft
             text: root.text
             font.family: Tokens.fontSans
             font.pixelSize: root.compact ? Tokens.textSm : Tokens.textMd
             font.weight: root.active ? Font.DemiBold : Font.Medium
             color: root.active ? Colors.fgOnAccent : Colors.fgPrimary
             elide: Text.ElideRight
-            Layout.maximumWidth: Math.max(40, root.width - (root.compact ? Tokens.s4 : Tokens.s5) - (root.icon !== "" ? Tokens.iconMd + Tokens.s2 : 0))
         }
     }
 

@@ -35,8 +35,8 @@ ColumnLayout {
                     border.width: 1
                     border.color: Colors.borderHairline
 
-                    Image { anchors.fill: parent; source: MediaService.artUrl; fillMode: Image.PreserveAspectCrop; visible: MediaService.artUrl !== "" }
-                    Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: 28; color: Colors.fgOnAccentContainer }
+                    Image { anchors.fill: parent; source: MediaService.artUrl; fillMode: Image.PreserveAspectCrop; visible: MediaService.hasPlayer && MediaService.artUrl !== "" }
+                    Icon { anchors.centerIn: parent; visible: !(MediaService.hasPlayer && MediaService.artUrl !== ""); name: "music_note"; size: 28; color: Colors.fgOnAccentContainer }
                 }
 
                 ColumnLayout {
