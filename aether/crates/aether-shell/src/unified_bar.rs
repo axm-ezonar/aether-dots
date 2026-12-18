@@ -1,18 +1,18 @@
 use aether_core::hyprland::focus_workspace;
-use aether_ui::glass::{GlassRenderParams, concentric_radius, draw_liquid_glass_panel};
+use aether_core::spawn_bg;
+use aether_ui::glass::{GlassRenderParams, draw_liquid_glass_panel};
 use aether_ui::icons::{
     draw_aether_mark, draw_app_badge_dot, draw_battery_icon, draw_bell_icon,
     draw_control_sliders_icon, draw_volume_icon, draw_wifi_icon,
 };
-use aether_ui::spring::Spring;
 use cairo::{RectangleInt, Region};
 use chrono::Local;
 use gdk4::prelude::SurfaceExt;
 use gtk4::prelude::*;
 use gtk4::{
-    Align, Application, Box as GtkBox, Button, CenterBox, DrawingArea, EventControllerMotion,
-    EventControllerScroll, EventControllerScrollFlags, GestureClick, GestureDrag, Label,
-    Orientation, Overlay, Window,
+    Align, Application, Box as GtkBox, Button, CenterBox, DrawingArea, EventControllerScroll,
+    EventControllerScrollFlags, GestureClick, GestureDrag, Label, Orientation, Overlay,
+    PropagationPhase, Revealer, RevealerTransitionType, Window,
 };
 use gtk4_layer_shell::{Edge, KeyboardMode, Layer, LayerShell};
 use std::cell::{Cell, RefCell};
@@ -31,17 +31,16 @@ pub struct UnifiedBarHandle {
     pub open_launcher_cb: ActionSlot,
 }
 
-#[derive(Clone)]
-struct AnimState {
-    island_w: Spring,
-    island_h: Spring,
-    dropdown_h: Spring,
-    dropdown_alpha: Spring,
-    pointer: Option<(f64, f64)>,
-    last_frame_us: Option<i64>,
-    dropdown_target_w: f64,
-    dropdown_target_h: f64,
-    dropdown_align_x: f64,
+#[derive(Clone, Default)]
+struct LiveWidgets {
+    active_win_lbl: Option<Label>,
+    telemetry_lbl: Option<Label>,
+    audio_lbl: Option<Label>,
+    battery_lbl: Option<Label>,
+    clock_lbl: Option<Label>,
+    zoom_btn: Option<Button>,
+    control_btn: Option<Button>,
+    icon_areas: Vec<DrawingArea>,
 }
 
 pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHandle {
@@ -60,51 +59,40 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
     window.set_anchor(Edge::Right, true);
     window.set_keyboard_mode(KeyboardMode::None);
 
-    let (init_bar_h, init_margin_top, init_mon_w, init_island_w, init_island_h, stiff, damp) = {
+    let (init_bar_h, init_margin_top, init_mon_w) = {
         let st = state.borrow();
         (
             st.config.bar.height,
             st.config.bar.margin_top,
             st.hypr.monitor_width.max(1280),
-            f64::from(st.config.island.idle_width),
-            f64::from(st.config.island.idle_height),
-            st.config.island.spring_stiffness,
-            st.config.island.spring_damping,
         )
     };
     window.set_exclusive_zone(init_bar_h + init_margin_top);
-    window.set_default_size(init_mon_w, 700);
+    window.set_default_size(init_mon_w, 640);
 
     let open_settings_cb: SettingsOpener = Rc::new(RefCell::new(None));
     let open_launcher_cb: ActionSlot = Rc::new(RefCell::new(None));
 
-    let anim = Rc::new(RefCell::new(AnimState {
-        island_w: Spring::new(init_island_w, stiff, damp),
-        island_h: Spring::new(init_island_h, stiff, damp),
-        dropdown_h: Spring::new(0.0, 260.0, 32.0),
-        dropdown_alpha: Spring::new(0.0, 240.0, 30.0),
-        pointer: None,
-        last_frame_us: None,
-        dropdown_target_w: 520.0,
-        dropdown_target_h: 0.0,
-        dropdown_align_x: 0.5,
-    }));
+    // Main vertical stack inside ONE persistent layer-shell surface:
+    // Row 1: Compact Bar Overlay (bar glass canvas + interactive CenterBox)
+    // Row 2: GPU-composited Revealer hosting the in-place Liquid Glass dropdown panel
+    let root_vbox = GtkBox::new(Orientation::Vertical, 0);
+    root_vbox.set_hexpand(true);
+    root_vbox.set_vexpand(true);
 
-    let root_overlay = Overlay::new();
-    root_overlay.set_hexpand(true);
-    root_overlay.set_vexpand(true);
+    let bar_overlay = Overlay::new();
+    bar_overlay.set_hexpand(true);
+    bar_overlay.set_valign(Align::Start);
 
-    // Unified Liquid Glass backdrop canvas drawing both the Top Bar shell AND
-    // the smoothly morphing in-place dropdown / Dynamic Island surface as ONE cohesive surface.
-    let glass_canvas = DrawingArea::new();
-    glass_canvas.set_hexpand(true);
-    glass_canvas.set_vexpand(true);
+    // Compact Cairo canvas sized ONLY to the Top Bar strip (~48px tall instead of 700px)
+    // so drawing uses 14x less CPU and stays silky 60 FPS on Intel UHD 620.
+    let bar_canvas = DrawingArea::new();
+    bar_canvas.set_hexpand(true);
+    bar_canvas.set_content_height(init_bar_h + init_margin_top + 2);
     {
         let st_ref = Rc::clone(&state);
-        let anim_ref = Rc::clone(&anim);
-        glass_canvas.set_draw_func(move |_, cr, w, _h| {
+        bar_canvas.set_draw_func(move |_, cr, w, _h| {
             let st = st_ref.borrow();
-            let a = anim_ref.borrow();
             let wf = f64::from(w);
             let bar_h = f64::from(st.config.bar.height);
             let mt = if st.config.bar.style == "docked" {
@@ -122,9 +110,10 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             } else {
                 f64::from(st.config.theme.corner_radius)
             };
+            let iw = f64::from(st.config.island.idle_width).clamp(180.0, wf * 0.36);
 
             if st.config.bar.style == "split-islands" {
-                let side_w = ((wf - mh * 2.0 - a.island_w.value - 32.0) * 0.5).max(160.0);
+                let side_w = ((wf - mh * 2.0 - iw - 32.0) * 0.5).max(160.0);
                 draw_liquid_glass_panel(
                     cr,
                     &GlassRenderParams {
@@ -135,7 +124,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                         radius,
                         cfg: &st.config,
                         palette: &st.palette,
-                        pointer: a.pointer,
+                        pointer: None,
                         elevated: false,
                     },
                 );
@@ -149,7 +138,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                         radius,
                         cfg: &st.config,
                         palette: &st.palette,
-                        pointer: a.pointer,
+                        pointer: None,
                         elevated: false,
                     },
                 );
@@ -164,17 +153,16 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                         radius,
                         cfg: &st.config,
                         palette: &st.palette,
-                        pointer: a.pointer,
+                        pointer: None,
                         elevated: false,
                     },
                 );
             }
 
-            // Dynamic Island continuous squircle pill anchored inside Top Bar center
-            let iw = a.island_w.value.clamp(160.0, wf - 48.0);
-            let ih = a.island_h.value.clamp(24.0, 260.0);
+            // Centered Dynamic Island squircle capsule inside the bar
+            let ih = f64::from(st.config.island.idle_height).clamp(24.0, bar_h - 6.0);
             let ix = (wf - iw) * 0.5;
-            let iy = mt + ((bar_h - f64::from(st.config.island.idle_height)) * 0.5).max(3.0);
+            let iy = mt + (bar_h - ih) * 0.5;
             let ir = f64::from(st.config.island.corner_radius).min(ih * 0.5);
             draw_liquid_glass_panel(
                 cr,
@@ -186,47 +174,13 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                     radius: ir,
                     cfg: &st.config,
                     palette: &st.palette,
-                    pointer: a.pointer,
+                    pointer: None,
                     elevated: true,
                 },
             );
-
-            // Unified in-place drop-down Liquid Glass panel seamlessly expanding below the bar
-            if a.dropdown_h.value > 6.0 && st.active_dropdown != DropdownKind::IslandDeck {
-                let dw = a.dropdown_target_w.clamp(300.0, wf - mh * 2.0);
-                let dh = a.dropdown_h.value;
-                let dx = if (a.dropdown_align_x - 0.5).abs() < 0.05 {
-                    (wf - dw) * 0.5
-                } else if a.dropdown_align_x > 0.7 {
-                    (wf - mh - dw).max(mh)
-                } else {
-                    mh
-                };
-                let dy = mt + bar_h + 6.0;
-                draw_liquid_glass_panel(
-                    cr,
-                    &GlassRenderParams {
-                        x: dx,
-                        y: dy,
-                        w: dw,
-                        h: dh,
-                        radius: concentric_radius(f64::from(st.config.theme.corner_radius) + 4.0, 2.0),
-                        cfg: &st.config,
-                        palette: &st.palette,
-                        pointer: a.pointer,
-                        elevated: true,
-                    },
-                );
-            }
         });
     }
-    root_overlay.set_child(Some(&glass_canvas));
-
-    // Foreground interactive layout anchored over the single unified surface
-    let fg_vbox = GtkBox::new(Orientation::Vertical, 0);
-    fg_vbox.set_hexpand(true);
-    fg_vbox.set_vexpand(true);
-    root_overlay.add_overlay(&fg_vbox);
+    bar_overlay.set_child(Some(&bar_canvas));
 
     let bar_row = CenterBox::new();
     bar_row.set_hexpand(true);
@@ -251,74 +205,55 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
     bar_row.set_start_widget(Some(&left_zone));
     bar_row.set_center_widget(Some(&center_zone));
     bar_row.set_end_widget(Some(&right_zone));
-    fg_vbox.append(&bar_row);
+    bar_overlay.add_overlay(&bar_row);
+    root_vbox.append(&bar_overlay);
 
-    // In-place dropdown host inside the EXACT SAME layer-shell surface
+    // Unified in-place drop-down Revealer inside the EXACT SAME layer-shell window
+    let dropdown_revealer = Revealer::new();
+    dropdown_revealer.set_transition_type(RevealerTransitionType::SlideDown);
+    dropdown_revealer.set_transition_duration(210);
+    dropdown_revealer.set_reveal_child(false);
+    dropdown_revealer.set_valign(Align::Start);
+    dropdown_revealer.set_margin_top(8);
+
     let dropdown_host = GtkBox::new(Orientation::Vertical, 0);
-    dropdown_host.set_margin_top(6);
-    dropdown_host.set_visible(false);
-    dropdown_host.set_valign(Align::Start);
-    fg_vbox.append(&dropdown_host);
+    dropdown_host.add_css_class("aether-dropdown-glass");
+    dropdown_revealer.set_child(Some(&dropdown_host));
+    root_vbox.append(&dropdown_revealer);
 
-    window.set_child(Some(&root_overlay));
+    window.set_child(Some(&root_vbox));
 
-    // Helper: recalculate Wayland input region so transparent desktop area passes 100% of clicks through
+    // Dynamic Wayland input-region masking:
+    // Collapsed -> ONLY the top ~48px bar captures clicks/touches; desktop below gets 100% pass-through.
+    // Expanded  -> captures bar + dropdown area + click-outside dismissal band.
+    let last_input_expanded = Rc::new(Cell::new(None::<bool>));
     let update_input_region = {
         let win_ref = window.clone();
         let st_ref = Rc::clone(&state);
-        let anim_ref = Rc::clone(&anim);
-        Rc::new(move || {
+        let last_exp = Rc::clone(&last_input_expanded);
+        Rc::new(move |force: bool| {
             let Some(surface) = win_ref.surface() else {
                 return;
             };
             let st = st_ref.borrow();
-            let a = anim_ref.borrow();
-            let mon_w = win_ref.width().max(st.hypr.monitor_width).max(1280);
-            let bar_total_h = st.config.bar.height + st.config.bar.margin_top + 6;
-            let region = Region::create_rectangle(&RectangleInt::new(0, 0, mon_w, bar_total_h));
-
-            let has_open_drop = st.active_dropdown != DropdownKind::None || a.dropdown_h.value > 4.0;
-            let has_open_island = st.island_mode != IslandMode::Idle || a.island_h.value > f64::from(st.config.island.idle_height) + 4.0;
-
-            if has_open_drop || has_open_island {
-                // Capture full overlay while expanded so click-outside dismisses cleanly.
-                let _ = region.union_rectangle(&RectangleInt::new(0, 0, mon_w, 700));
+            let expanded = st.active_dropdown != DropdownKind::None;
+            if !force && last_exp.get() == Some(expanded) {
+                return;
             }
+            last_exp.set(Some(expanded));
+
+            let mon_w = win_ref.width().max(st.hypr.monitor_width).max(1280);
+            let bar_total_h = st.config.bar.height + st.config.bar.margin_top + 4;
+            let region = if expanded {
+                Region::create_rectangle(&RectangleInt::new(0, 0, mon_w, 640))
+            } else {
+                Region::create_rectangle(&RectangleInt::new(0, 0, mon_w, bar_total_h))
+            };
             surface.set_input_region(Some(&region));
         })
     };
 
-    // Track pointer for Liquid Glass subtle specular sheen
-    {
-        let anim_ref = Rc::clone(&anim);
-        let canvas_ref = glass_canvas.clone();
-        let st_ref = Rc::clone(&state);
-        let motion = EventControllerMotion::new();
-        motion.connect_motion(move |_, x, y| {
-            if st_ref.borrow().config.glass.pointer_sheen {
-                anim_ref.borrow_mut().pointer = Some((x, y));
-                canvas_ref.queue_draw();
-            }
-        });
-        let anim_leave = Rc::clone(&anim);
-        let canvas_leave = glass_canvas.clone();
-        let st_leave_ptr = Rc::clone(&state);
-        let dh_leave = dropdown_host.clone();
-        let upd_leave = Rc::clone(&update_input_region);
-        motion.connect_leave(move |_| {
-            anim_leave.borrow_mut().pointer = None;
-            if matches!(st_leave_ptr.borrow().active_dropdown, DropdownKind::WorkspacePeek(_)) {
-                st_leave_ptr.borrow_mut().active_dropdown = DropdownKind::None;
-                anim_leave.borrow_mut().dropdown_h.snap(0.0);
-                dh_leave.set_visible(false);
-                upd_leave();
-            }
-            canvas_leave.queue_draw();
-        });
-        root_overlay.add_controller(motion);
-    }
-
-    // Dynamic Island capsule widget (lives in center_zone)
+    // Dynamic Island capsule button (centered inside bar_row via CenterBox)
     let island_btn = Button::new();
     island_btn.add_css_class("aether-transparent");
     island_btn.set_has_frame(false);
@@ -341,89 +276,44 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
     center_zone.append(&island_btn);
 
     let dropdown_controller = Rc::new(RefCell::new(DropdownController::default()));
-    let tick_active = Rc::new(Cell::new(false));
-
-    // Demand-driven 60Hz VSync frame clock: runs only while springs move or spectrum is active,
-    // returning ControlFlow::Break when settled for sub-1% idle CPU on UHD 620.
-    let ensure_anim_tick: Rc<dyn Fn()> = {
-        let active_flag = Rc::clone(&tick_active);
-        let anim_ref = Rc::clone(&anim);
-        let canvas_ref = glass_canvas.clone();
-        let dh_ref = dropdown_host.clone();
+    let spectrum_timer_active = Rc::new(Cell::new(false));
+    let ensure_spectrum_timer: Rc<dyn Fn()> = {
+        let active = Rc::clone(&spectrum_timer_active);
         let st_ref = Rc::clone(&state);
-        let upd_reg = Rc::clone(&update_input_region);
         let ctrl_ref = Rc::clone(&dropdown_controller);
         Rc::new(move || {
-            if active_flag.get() {
+            if active.get() {
                 return;
             }
-            active_flag.set(true);
-            let active_in = Rc::clone(&active_flag);
-            let anim_in = Rc::clone(&anim_ref);
-            let canvas_in = canvas_ref.clone();
-            let dh_in = dh_ref.clone();
+            active.set(true);
+            let active_in = Rc::clone(&active);
             let st_in = Rc::clone(&st_ref);
-            let upd_in = Rc::clone(&upd_reg);
             let ctrl_in = Rc::clone(&ctrl_ref);
-
-            canvas_ref.add_tick_callback(move |_, clock| {
-                let now_us = clock.frame_time();
-                let mut a = anim_in.borrow_mut();
-                let dt = a
-                    .last_frame_us
-                    .map(|prev| ((now_us - prev) as f64) / 1_000_000.0)
-                    .unwrap_or(1.0 / 60.0);
-                a.last_frame_us = Some(now_us);
-
-                let moving_iw = a.island_w.step(dt);
-                let moving_ih = a.island_h.step(dt);
-                let moving_dh = a.dropdown_h.step(dt);
-                let moving_da = a.dropdown_alpha.step(dt);
-
-                // Cross-fade inner content after container expands past 52% so text never squishes mid-morph.
-                if a.dropdown_target_h > 1.0 {
-                    let progress = (a.dropdown_h.value / a.dropdown_target_h).clamp(0.0, 1.0);
-                    let content_alpha = ((progress - 0.52) / 0.48).clamp(0.0, 1.0);
-                    dh_in.set_opacity(content_alpha);
-                } else {
-                    dh_in.set_opacity(0.0);
-                }
-
-                let any_moving = moving_iw || moving_ih || moving_dh || moving_da;
-                let keep_spectrum = st_in.borrow().should_run_spectrum();
-                if !any_moving {
-                    a.last_frame_us = None;
-                }
-                drop(a);
-
-                if any_moving {
-                    canvas_in.queue_draw();
-                }
-                if keep_spectrum {
-                    ctrl_in.borrow().queue_spectrum_draw();
-                }
-
-                if any_moving || keep_spectrum {
-                    glib::ControlFlow::Continue
-                } else {
+            glib::timeout_add_local(Duration::from_millis(33), move || {
+                if !st_in.borrow().should_run_spectrum() {
                     active_in.set(false);
-                    upd_in();
-                    glib::ControlFlow::Break
+                    return glib::ControlFlow::Break;
                 }
+                ctrl_in.borrow().queue_spectrum_draw();
+                glib::ControlFlow::Continue
             });
         })
     };
 
+    let drop_geom = Rc::new(Cell::new((0.0f64, 0.0f64, 0.0f64))); // (x, w, h)
+    let live_widgets = Rc::new(RefCell::new(LiveWidgets::default()));
+
     let set_dropdown: Rc<dyn Fn(DropdownKind)> = {
         let st_ref = Rc::clone(&state);
-        let anim_ref = Rc::clone(&anim);
+        let rev_ref = dropdown_revealer.clone();
         let dh_ref = dropdown_host.clone();
         let win_ref = window.clone();
-        let canvas_ref = glass_canvas.clone();
         let upd_reg = Rc::clone(&update_input_region);
         let ctrl_ref = Rc::clone(&dropdown_controller);
         let open_settings = Rc::clone(&open_settings_cb);
-        let start_tick = Rc::clone(&ensure_anim_tick);
+        let spec_timer = Rc::clone(&ensure_spectrum_timer);
+        let geom_ref = Rc::clone(&drop_geom);
+        let live_ref = Rc::clone(&live_widgets);
 
         Rc::new(move |kind: DropdownKind| {
             {
@@ -436,123 +326,103 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 st.sync_spectrum_lifecycle();
             }
 
-            // Refresh dynamic data right before displaying interactive drawers
-            if matches!(kind, DropdownKind::ControlCenter) {
-                let net = aether_core::dbus::query_network_state();
-                let bt = aether_core::dbus::query_bluetooth_state();
-                let mut st = st_ref.borrow_mut();
-                st.network = net;
-                st.bluetooth = bt;
-            } else if matches!(kind, DropdownKind::AudioMixer) {
-                let aud = aether_core::audio::query_audio_state();
-                st_ref.borrow_mut().audio = aud;
+            // Update control-center trigger highlight in-place
+            if let Some(ref btn) = live_ref.borrow().control_btn {
+                if kind == DropdownKind::ControlCenter {
+                    btn.remove_css_class("aether-bar-pill");
+                    btn.add_css_class("aether-bar-pill-active");
+                } else {
+                    btn.remove_css_class("aether-bar-pill-active");
+                    btn.add_css_class("aether-bar-pill");
+                }
             }
 
-            let (dw, dh, align_x, iw, ih, kb_mode) = {
-                let st = st_ref.borrow();
-                let idle_w = f64::from(st.config.island.idle_width);
-                let idle_h = f64::from(st.config.island.idle_height);
-                match kind {
-                    DropdownKind::None => (520.0, 0.0, 0.5, idle_w, idle_h, KeyboardMode::None),
-                    DropdownKind::Dashboard => (760.0, 440.0, 0.5, idle_w, idle_h, KeyboardMode::OnDemand),
-                    DropdownKind::ControlCenter => (476.0, 520.0, 0.95, idle_w, idle_h, KeyboardMode::OnDemand),
-                    DropdownKind::Calendar => (420.0, 390.0, 0.92, idle_w, idle_h, KeyboardMode::OnDemand),
-                    DropdownKind::Notifications => (390.0, 440.0, 0.92, idle_w, idle_h, KeyboardMode::OnDemand),
-                    DropdownKind::AudioMixer => (410.0, 420.0, 0.85, idle_w, idle_h, KeyboardMode::OnDemand),
-                    DropdownKind::Clipboard => (480.0, 460.0, 0.5, idle_w, idle_h, KeyboardMode::Exclusive),
-                    DropdownKind::ProcessMonitor => (520.0, 440.0, 0.78, idle_w, idle_h, KeyboardMode::Exclusive),
-                    DropdownKind::IslandDeck => (480.0, 210.0, 0.5, 480.0, f64::from(st.config.bar.height) + 218.0, KeyboardMode::OnDemand),
-                    DropdownKind::WorkspacePeek(_) => (320.0, 180.0, 0.08, idle_w, idle_h, KeyboardMode::None),
-                }
+            if kind == DropdownKind::None {
+                rev_ref.set_reveal_child(false);
+                win_ref.set_keyboard_mode(KeyboardMode::None);
+                geom_ref.set((0.0, 0.0, 0.0));
+                upd_reg(true);
+                return;
+            }
+
+            let (dw, dh, align_x, kb_mode) = match kind {
+                DropdownKind::Dashboard => (780, 456, 0.5, KeyboardMode::OnDemand),
+                DropdownKind::ControlCenter => (460, 520, 1.0, KeyboardMode::OnDemand),
+                DropdownKind::Calendar => (420, 400, 1.0, KeyboardMode::OnDemand),
+                DropdownKind::Notifications => (400, 440, 1.0, KeyboardMode::OnDemand),
+                DropdownKind::AudioMixer => (420, 440, 1.0, KeyboardMode::OnDemand),
+                DropdownKind::Clipboard => (500, 460, 0.5, KeyboardMode::Exclusive),
+                DropdownKind::ProcessMonitor => (540, 450, 1.0, KeyboardMode::Exclusive),
+                DropdownKind::IslandDeck => (480, 210, 0.5, KeyboardMode::OnDemand),
+                DropdownKind::None => (0, 0, 0.5, KeyboardMode::None),
             };
 
-            {
-                let mut a = anim_ref.borrow_mut();
+            let (mh, mon_w) = {
                 let st = st_ref.borrow();
-                a.island_w
-                    .set_tuning(st.config.island.spring_stiffness, st.config.island.spring_damping);
-                a.island_h
-                    .set_tuning(st.config.island.spring_stiffness, st.config.island.spring_damping);
-                a.island_w.set_target(iw);
-                a.island_h.set_target(ih);
-                a.dropdown_target_w = dw;
-                a.dropdown_target_h = dh;
-                a.dropdown_align_x = align_x;
-                a.dropdown_h.set_target(dh);
-                a.dropdown_alpha
-                    .set_target(if kind == DropdownKind::None { 0.0 } else { 1.0 });
-            }
+                (
+                    st.config.bar.margin_horizontal,
+                    win_ref.width().max(st.hypr.monitor_width).max(1280),
+                )
+            };
+
+            dh_ref.set_size_request(dw, dh);
+            let dx = if (align_x - 0.5f64).abs() < 0.05 {
+                rev_ref.set_halign(Align::Center);
+                rev_ref.set_margin_start(0);
+                rev_ref.set_margin_end(0);
+                f64::from(mon_w - dw) * 0.5
+            } else {
+                rev_ref.set_halign(Align::End);
+                rev_ref.set_margin_start(0);
+                rev_ref.set_margin_end(mh);
+                f64::from(mon_w - mh - dw)
+            };
+            geom_ref.set((dx, f64::from(dw), f64::from(dh)));
 
             while let Some(child) = dh_ref.first_child() {
                 dh_ref.remove(&child);
             }
 
-            if kind == DropdownKind::None {
-                dh_ref.set_visible(false);
-                win_ref.set_keyboard_mode(KeyboardMode::None);
-            } else {
-                let mh = st_ref.borrow().config.bar.margin_horizontal;
-                dh_ref.set_size_request(dw as i32, dh as i32);
-                if (align_x - 0.5).abs() < 0.05 {
-                    dh_ref.set_halign(Align::Center);
-                    dh_ref.set_margin_start(0);
-                    dh_ref.set_margin_end(0);
-                } else if align_x > 0.7 {
-                    dh_ref.set_halign(Align::End);
-                    dh_ref.set_margin_start(0);
-                    dh_ref.set_margin_end(mh);
-                } else {
-                    dh_ref.set_halign(Align::Start);
-                    dh_ref.set_margin_start(mh);
-                    dh_ref.set_margin_end(0);
-                }
+            let close_self: Rc<dyn Fn()> = {
+                let st_c = Rc::clone(&st_ref);
+                let rev_c = rev_ref.clone();
+                let win_c = win_ref.clone();
+                let upd_c = Rc::clone(&upd_reg);
+                let geom_c = Rc::clone(&geom_ref);
+                let live_c = Rc::clone(&live_ref);
+                Rc::new(move || {
+                    {
+                        let mut st = st_c.borrow_mut();
+                        st.active_dropdown = DropdownKind::None;
+                        st.island_mode = IslandMode::Idle;
+                        st.sync_spectrum_lifecycle();
+                    }
+                    if let Some(ref btn) = live_c.borrow().control_btn {
+                        btn.remove_css_class("aether-bar-pill-active");
+                        btn.add_css_class("aether-bar-pill");
+                    }
+                    rev_c.set_reveal_child(false);
+                    win_c.set_keyboard_mode(KeyboardMode::None);
+                    geom_c.set((0.0, 0.0, 0.0));
+                    upd_c(true);
+                })
+            };
 
-                let close_self = {
-                    let st_c = Rc::clone(&st_ref);
-                    let anim_c = Rc::clone(&anim_ref);
-                    let dh_c = dh_ref.clone();
-                    let win_c = win_ref.clone();
-                    let upd_c = Rc::clone(&upd_reg);
-                    let tick_c = Rc::clone(&start_tick);
-                    Rc::new(move || {
-                        let (iw_idle, ih_idle) = {
-                            let mut st = st_c.borrow_mut();
-                            st.active_dropdown = DropdownKind::None;
-                            st.island_mode = IslandMode::Idle;
-                            st.sync_spectrum_lifecycle();
-                            (
-                                f64::from(st.config.island.idle_width),
-                                f64::from(st.config.island.idle_height),
-                            )
-                        };
-                        let mut a = anim_c.borrow_mut();
-                        a.island_w.set_target(iw_idle);
-                        a.island_h.set_target(ih_idle);
-                        a.dropdown_h.set_target(0.0);
-                        a.dropdown_alpha.set_target(0.0);
-                        dh_c.set_visible(false);
-                        win_c.set_keyboard_mode(KeyboardMode::None);
-                        upd_c();
-                        tick_c();
-                    })
-                };
+            let content = build_dropdown_content(
+                kind,
+                Rc::clone(&st_ref),
+                close_self,
+                Rc::clone(&open_settings),
+                Rc::clone(&ctrl_ref),
+            );
+            dh_ref.append(&content);
+            win_ref.set_keyboard_mode(kb_mode);
+            upd_reg(true);
+            rev_ref.set_reveal_child(true);
 
-                let content = build_dropdown_content(
-                    kind,
-                    Rc::clone(&st_ref),
-                    close_self,
-                    Rc::clone(&open_settings),
-                    Rc::clone(&ctrl_ref),
-                );
-                dh_ref.append(&content);
-                dh_ref.set_opacity(0.0);
-                dh_ref.set_visible(true);
-                win_ref.set_keyboard_mode(kb_mode);
+            if st_ref.borrow().should_run_spectrum() {
+                spec_timer();
             }
-
-            upd_reg();
-            canvas_ref.queue_draw();
-            start_tick();
         })
     };
 
@@ -574,45 +444,33 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
         Rc::new(move || set_dd(DropdownKind::None))
     };
 
-    // Click outside active dropdown panel closes it smoothly
+    // Click/tap outside active dropdown closes it cleanly without eating bar button taps
     {
         let st_ref = Rc::clone(&state);
-        let anim_ref = Rc::clone(&anim);
-        let win_ref = window.clone();
         let close_dd = Rc::clone(&close_dropdown);
+        let geom_ref = Rc::clone(&drop_geom);
         let click = GestureClick::new();
+        click.set_propagation_phase(PropagationPhase::Bubble);
         click.connect_released(move |_, _, x, y| {
             let st = st_ref.borrow();
-            if st.active_dropdown == DropdownKind::None && st.island_mode != IslandMode::Expanded {
+            if st.active_dropdown == DropdownKind::None {
                 return;
             }
             let bar_bottom = f64::from(st.config.bar.height + st.config.bar.margin_top + 6);
+            drop(st);
             if y <= bar_bottom {
                 return;
             }
-            let wf = f64::from(win_ref.width().max(st.hypr.monitor_width));
-            let a = anim_ref.borrow();
-            let dw = a.dropdown_target_w;
-            let dh = a.dropdown_target_h;
-            let dx = if (a.dropdown_align_x - 0.5).abs() < 0.05 {
-                (wf - dw) * 0.5
-            } else if a.dropdown_align_x > 0.7 {
-                wf - f64::from(st.config.bar.margin_horizontal) - dw
-            } else {
-                f64::from(st.config.bar.margin_horizontal)
-            };
-            let inside_drop =
-                x >= dx && x <= dx + dw && y >= bar_bottom && y <= bar_bottom + dh + 16.0;
-            drop(a);
-            drop(st);
-            if !inside_drop {
+            let (dx, dw, dh) = geom_ref.get();
+            let inside = x >= dx && x <= dx + dw && y >= bar_bottom && y <= bar_bottom + dh + 16.0;
+            if !inside {
                 close_dd();
             }
         });
-        root_overlay.add_controller(click);
+        root_vbox.add_controller(click);
     }
 
-    // Escape key closes any open dropdown smoothly
+    // Escape closes active dropdown
     {
         let key_ctl = gtk4::EventControllerKey::new();
         let close_dd = Rc::clone(&close_dropdown);
@@ -626,7 +484,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
         window.add_controller(key_ctl);
     }
 
-    // Dynamic Island interactions: hover peek + click expand
+    // Dynamic Island tap/click expands Island Deck smoothly
     {
         let toggle_dd = Rc::clone(&toggle_dropdown);
         let st_ref = Rc::clone(&state);
@@ -636,54 +494,11 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             }
         });
     }
-    {
-        let motion = EventControllerMotion::new();
-        let st_ref = Rc::clone(&state);
-        let anim_ref = Rc::clone(&anim);
-        let canvas_ref = glass_canvas.clone();
-        let tick_enter = Rc::clone(&ensure_anim_tick);
-        motion.connect_enter(move |_, _, _| {
-            let mut st = st_ref.borrow_mut();
-            if st.config.island.hover_peek && st.active_dropdown == DropdownKind::None {
-                st.island_mode = IslandMode::HoverPeek;
-                st.sync_spectrum_lifecycle();
-                let target_w = f64::from(st.config.island.idle_width) + 56.0;
-                let target_h = f64::from(st.config.island.idle_height) + 4.0;
-                drop(st);
-                let mut a = anim_ref.borrow_mut();
-                a.island_w.set_target(target_w);
-                a.island_h.set_target(target_h);
-                drop(a);
-                canvas_ref.queue_draw();
-                tick_enter();
-            }
-        });
-        let st_leave = Rc::clone(&state);
-        let anim_leave = Rc::clone(&anim);
-        let canvas_leave = glass_canvas.clone();
-        let tick_leave = Rc::clone(&ensure_anim_tick);
-        motion.connect_leave(move |_| {
-            let mut st = st_leave.borrow_mut();
-            if st.island_mode == IslandMode::HoverPeek && st.active_dropdown == DropdownKind::None {
-                st.island_mode = IslandMode::Idle;
-                st.sync_spectrum_lifecycle();
-                let iw = f64::from(st.config.island.idle_width);
-                let ih = f64::from(st.config.island.idle_height);
-                drop(st);
-                let mut a = anim_leave.borrow_mut();
-                a.island_w.set_target(iw);
-                a.island_h.set_target(ih);
-                drop(a);
-                canvas_leave.queue_draw();
-                tick_leave();
-            }
-        });
-        island_btn.add_controller(motion);
-    }
 
-    // Touchscreen edge swipe downward from Top Bar -> Dashboard / right side -> Control Center
+    // Touchscreen swipe-down on empty bar area (Bubble phase so button taps always win cleanly!)
     {
         let drag = GestureDrag::new();
+        drag.set_propagation_phase(PropagationPhase::Bubble);
         let st_ref = Rc::clone(&state);
         let set_dd = Rc::clone(&set_dropdown);
         let win_ref = window.clone();
@@ -692,46 +507,51 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
         drag.connect_drag_begin(move |_, x, _| {
             sx_b.set(x);
         });
-        drag.connect_drag_end(move |_, dx, dy| {
+        drag.connect_drag_end(move |_, _dx, dy| {
+            if dy < 44.0 {
+                return;
+            }
             let st = st_ref.borrow();
             let wf = f64::from(win_ref.width().max(st.hypr.monitor_width));
-            if dy > 36.0 {
-                if start_x.get() > wf * 0.68 && st.config.input.edge_swipe_control {
-                    drop(st);
-                    set_dd(DropdownKind::ControlCenter);
-                } else if st.config.input.edge_swipe_dashboard {
-                    drop(st);
-                    set_dd(DropdownKind::Dashboard);
-                }
-            } else if dx < -48.0 && start_x.get() > wf * 0.78 && st.config.input.edge_swipe_control
-            {
+            if start_x.get() > wf * 0.68 && st.config.input.edge_swipe_control {
                 drop(st);
                 set_dd(DropdownKind::ControlCenter);
+            } else if st.config.input.edge_swipe_dashboard {
+                drop(st);
+                set_dd(DropdownKind::Dashboard);
             }
         });
         bar_row.add_controller(drag);
     }
 
-    // Debounced scroll state for infinite glitch-free workspace creation (Critical Fix #4)
     let last_ws_scroll = Rc::new(RefCell::new(Instant::now() - Duration::from_secs(1)));
+    let ws_box_holder: Rc<RefCell<Option<GtkBox>>> = Rc::new(RefCell::new(None));
+    let last_layout_sig = Rc::new(RefCell::new(String::new()));
+    let last_ws_sig = Rc::new(RefCell::new(String::new()));
 
-    // Rebuild Top Bar zones from live state (called on Hyprland events, clock tick, audio/battery/config updates)
+    // Smart incremental updater:
+    // - Updates labels and icon DrawingAreas IN-PLACE (zero destroyed buttons under your finger!)
+    // - Rebuilds workspace pills ONLY when workspaces/windows actually change
+    // - Rebuilds bar modules ONLY when bar config/theme actually changes
     let rebuild_ui: Rc<dyn Fn()> = {
         let st_ref = Rc::clone(&state);
         let win_ref = window.clone();
         let bar_ref = bar_row.clone();
         let left_ref = left_zone.clone();
         let right_ref = right_zone.clone();
-        let canvas_ref = glass_canvas.clone();
+        let canvas_ref = bar_canvas.clone();
         let island_title_ref = island_title.clone();
         let island_badge_ref = island_badge.clone();
         let island_rec_ref = island_rec.clone();
         let toggle_dd = Rc::clone(&toggle_dropdown);
-        let set_dd = Rc::clone(&set_dropdown);
         let open_launcher = Rc::clone(&open_launcher_cb);
         let last_scroll = Rc::clone(&last_ws_scroll);
         let upd_reg = Rc::clone(&update_input_region);
         let ctrl_ref = Rc::clone(&dropdown_controller);
+        let live_ref = Rc::clone(&live_widgets);
+        let ws_holder = Rc::clone(&ws_box_holder);
+        let layout_sig_ref = Rc::clone(&last_layout_sig);
+        let ws_sig_ref = Rc::clone(&last_ws_sig);
 
         Rc::new(move || {
             let st = st_ref.borrow();
@@ -742,7 +562,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 st.config.bar.margin_top
             };
             let mh = if st.config.bar.style == "docked" {
-                8
+                10
             } else {
                 st.config.bar.margin_horizontal + 8
             };
@@ -751,8 +571,9 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
             bar_ref.set_margin_top(mt);
             bar_ref.set_margin_start(mh);
             bar_ref.set_margin_end(mh);
+            canvas_ref.set_content_height(bar_h + mt + 2);
 
-            // Update Dynamic Island center pill text
+            // Update Dynamic Island text in-place
             island_rec_ref.set_visible(st.recording && st.config.island.show_recording);
             if st.pomodoro_running && st.config.island.show_pomodoro {
                 let mins = st.pomodoro_remaining_sec / 60;
@@ -763,8 +584,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 && !m.title.is_empty()
             {
                 island_title_ref.set_text(&m.title);
-                let tag = if m.status == "Playing" { "PLAY" } else { "PAUSED" };
-                island_badge_ref.set_text(tag);
+                island_badge_ref.set_text(if m.status == "Playing" { "PLAY" } else { "PAUSED" });
             } else if st.game_mode {
                 island_title_ref.set_text("Game Mode");
                 island_badge_ref.set_text("PERF");
@@ -781,48 +601,132 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
                 island_badge_ref.set_text("");
             }
 
+            let layout_sig = format!(
+                "{:?}|{:?}|{:?}|{}|{}|{}|{}",
+                st.config.bar.left_modules,
+                st.config.bar.right_modules,
+                st.config.bar.hidden_modules,
+                st.config.icons.battery_style,
+                st.config.icons.show_battery_percent,
+                st.config.workspaces.pill_geometry,
+                st.theme_revision
+            );
+            let ws_sig = format!(
+                "{}|{:?}|{}",
+                st.hypr.active_workspace_id,
+                st.hypr
+                    .workspaces
+                    .iter()
+                    .map(|w| (
+                        w.id,
+                        w.active,
+                        w.windows.iter().map(|c| c.class.clone()).collect::<Vec<_>>()
+                    ))
+                    .collect::<Vec<_>>(),
+                st.theme_revision
+            );
+            let need_full_layout = *layout_sig_ref.borrow() != layout_sig;
+            let need_ws_rebuild = need_full_layout || *ws_sig_ref.borrow() != ws_sig;
+
             let left_mods = st.config.bar.left_modules.clone();
             let right_mods = st.config.bar.right_modules.clone();
             let hidden = st.config.bar.hidden_modules.clone();
             drop(st);
 
-            clear_box(&left_ref);
-            for module in left_mods {
-                if hidden.contains(&module) {
-                    continue;
+            if need_full_layout {
+                *layout_sig_ref.borrow_mut() = layout_sig;
+                *live_ref.borrow_mut() = LiveWidgets::default();
+                *ws_holder.borrow_mut() = None;
+                clear_box(&left_ref);
+                clear_box(&right_ref);
+
+                for module in left_mods {
+                    if hidden.contains(&module) {
+                        continue;
+                    }
+                    if let Some(w) = build_static_bar_module(
+                        &module,
+                        Rc::clone(&st_ref),
+                        Rc::clone(&toggle_dd),
+                        Rc::clone(&open_launcher),
+                        Rc::clone(&last_scroll),
+                        Rc::clone(&live_ref),
+                        Rc::clone(&ws_holder),
+                    ) {
+                        left_ref.append(&w);
+                    }
                 }
-                if let Some(w) = build_bar_module(
-                    &module,
-                    Rc::clone(&st_ref),
-                    Rc::clone(&toggle_dd),
-                    Rc::clone(&set_dd),
-                    Rc::clone(&open_launcher),
-                    Rc::clone(&last_scroll),
-                ) {
-                    left_ref.append(&w);
+                for module in right_mods {
+                    if hidden.contains(&module) {
+                        continue;
+                    }
+                    if let Some(w) = build_static_bar_module(
+                        &module,
+                        Rc::clone(&st_ref),
+                        Rc::clone(&toggle_dd),
+                        Rc::clone(&open_launcher),
+                        Rc::clone(&last_scroll),
+                        Rc::clone(&live_ref),
+                        Rc::clone(&ws_holder),
+                    ) {
+                        right_ref.append(&w);
+                    }
                 }
             }
 
-            clear_box(&right_ref);
-            for module in right_mods {
-                if hidden.contains(&module) {
-                    continue;
+            if need_ws_rebuild {
+                *ws_sig_ref.borrow_mut() = ws_sig;
+                if let Some(ref ws_box) = *ws_holder.borrow() {
+                    rebuild_workspace_pills(ws_box, &st_ref);
                 }
-                if let Some(w) = build_bar_module(
-                    &module,
-                    Rc::clone(&st_ref),
-                    Rc::clone(&toggle_dd),
-                    Rc::clone(&set_dd),
-                    Rc::clone(&open_launcher),
-                    Rc::clone(&last_scroll),
-                ) {
-                    right_ref.append(&w);
+            }
+
+            // In-place fast text & icon repaint (zero widget allocation, zero interrupted touches!)
+            {
+                let st = st_ref.borrow();
+                let lw = live_ref.borrow();
+                if let Some(ref lbl) = lw.active_win_lbl {
+                    lbl.set_text(if st.hypr.active_window_class.is_empty() {
+                        "Desktop"
+                    } else {
+                        st.hypr.active_window_class.as_str()
+                    });
+                }
+                if let Some(ref lbl) = lw.telemetry_lbl {
+                    lbl.set_text(&format!(
+                        "CPU {:2.0}%  RAM {:2.0}%",
+                        st.telemetry.cpu_percent, st.telemetry.ram_percent
+                    ));
+                }
+                if let Some(ref lbl) = lw.audio_lbl {
+                    lbl.set_text(&format!("{:.0}%", st.audio.output_volume));
+                }
+                if let Some(ref lbl) = lw.battery_lbl {
+                    lbl.set_text(&format!("{:.0}%", st.battery.percent));
+                }
+                if let Some(ref lbl) = lw.clock_lbl {
+                    let fmt = if st.config.lockscreen.format_24h {
+                        "%a %d %b  %H:%M"
+                    } else {
+                        "%a %d %b  %I:%M %p"
+                    };
+                    lbl.set_text(&Local::now().format(fmt).to_string());
+                }
+                if let Some(ref btn) = lw.zoom_btn {
+                    let show = st.config.display_zoom.show_hud_pill && st.zoom_factor > 1.02;
+                    btn.set_visible(show);
+                    if show {
+                        btn.set_label(&format!("{:.2}x", st.zoom_factor));
+                    }
+                }
+                for area in &lw.icon_areas {
+                    area.queue_draw();
                 }
             }
 
             ctrl_ref.borrow().queue_telemetry_draw();
             canvas_ref.queue_draw();
-            upd_reg();
+            upd_reg(false);
         })
     };
 
@@ -831,7 +735,7 @@ pub fn build_unified_bar(app: &Application, state: SharedState) -> UnifiedBarHan
         let reb = Rc::clone(&rebuild_ui);
         move |_| {
             reb();
-            upd();
+            upd(true);
         }
     });
 
@@ -853,26 +757,98 @@ fn clear_box(b: &GtkBox) {
     }
 }
 
-fn build_bar_module(
+fn rebuild_workspace_pills(container: &GtkBox, state: &SharedState) {
+    clear_box(container);
+    let st = state.borrow();
+    let ws_cfg = st.config.workspaces.clone();
+    let pal = st.palette.clone();
+
+    for ws in &st.hypr.workspaces {
+        let ws_id = ws.id;
+        let active = ws.active;
+        let btn = Button::new();
+        btn.set_valign(Align::Center);
+        btn.add_css_class(if active {
+            "aether-ws-pill-active"
+        } else {
+            "aether-ws-pill"
+        });
+
+        let row = GtkBox::new(Orientation::Horizontal, 4);
+        row.set_valign(Align::Center);
+        match ws_cfg.pill_geometry.as_str() {
+            "dot" => {
+                row.append(&Label::new(Some(if active { "●" } else { "○" })));
+            }
+            "icons-only" => {
+                if ws.windows.is_empty() {
+                    row.append(&Label::new(Some(&ws_id.to_string())));
+                }
+            }
+            _ => {
+                let num = Label::new(Some(&ws_id.to_string()));
+                num.add_css_class("aether-tnum");
+                row.append(&num);
+            }
+        }
+
+        if ws_cfg.pill_geometry != "dot" && ws_cfg.pill_geometry != "capsule" {
+            for win in ws.windows.iter().take(3) {
+                let icon = DrawingArea::new();
+                icon.set_content_width(13);
+                icon.set_content_height(13);
+                icon.set_valign(Align::Center);
+                let class_name = win.class.clone();
+                let p_clone = pal.clone();
+                icon.set_draw_func(move |_, cr, w, h| {
+                    draw_app_badge_dot(
+                        cr,
+                        f64::from(w),
+                        f64::from(h),
+                        &class_name,
+                        active,
+                        &p_clone,
+                    );
+                });
+                row.append(&icon);
+            }
+        }
+
+        btn.set_child(Some(&row));
+        btn.connect_clicked(move |_| {
+            spawn_bg(move || {
+                let _ = focus_workspace(&ws_id.to_string());
+            });
+        });
+        container.append(&btn);
+    }
+}
+
+fn build_static_bar_module(
     name: &str,
     state: SharedState,
     toggle_dd: Rc<dyn Fn(DropdownKind)>,
-    set_dd: Rc<dyn Fn(DropdownKind)>,
     open_launcher: ActionSlot,
     last_ws_scroll: Rc<RefCell<Instant>>,
+    live_widgets: Rc<RefCell<LiveWidgets>>,
+    ws_holder: Rc<RefCell<Option<GtkBox>>>,
 ) -> Option<gtk4::Widget> {
     let st = state.borrow();
     match name {
         "launcher" => {
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
             let mark = DrawingArea::new();
             mark.set_content_width(18);
             mark.set_content_height(18);
-            let pal = st.palette.clone();
+            mark.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             mark.set_draw_func(move |_, cr, w, h| {
-                draw_aether_mark(cr, f64::from(w), f64::from(h), &pal);
+                let s = st_d.borrow();
+                draw_aether_mark(cr, f64::from(w), f64::from(h), &s.palette);
             });
+            live_widgets.borrow_mut().icon_areas.push(mark.clone());
             btn.set_child(Some(&mark));
             btn.set_tooltip_text(Some("Spotlight Launcher (SUPER+SPACE)"));
             btn.connect_clicked(move |_| {
@@ -884,145 +860,84 @@ fn build_bar_module(
         }
         "workspaces" => {
             let container = GtkBox::new(Orientation::Horizontal, 4);
+            container.set_valign(Align::Center);
             container.add_css_class("aether-ws-container");
-            let ws_cfg = st.config.workspaces.clone();
-            let pal = st.palette.clone();
 
-            for ws in &st.hypr.workspaces {
-                let ws_id = ws.id;
-                let active = ws.active;
-                let btn = Button::new();
-                btn.add_css_class(if active {
-                    "aether-ws-pill-active"
-                } else {
-                    "aether-ws-pill"
-                });
-
-                let row = GtkBox::new(Orientation::Horizontal, 4);
-                row.set_valign(Align::Center);
-                match ws_cfg.pill_geometry.as_str() {
-                    "dot" => {
-                        let dot = Label::new(Some(if active { "●" } else { "○" }));
-                        row.append(&dot);
-                    }
-                    "icons-only" => {
-                        if ws.windows.is_empty() {
-                            row.append(&Label::new(Some(&ws_id.to_string())));
-                        }
-                    }
-                    _ => {
-                        let num = Label::new(Some(&ws_id.to_string()));
-                        num.add_css_class("aether-tnum");
-                        row.append(&num);
-                    }
+            // Debounced dynamic workspace scrolling (r+1 / r-1) off the GTK main thread
+            let scroll = EventControllerScroll::new(
+                EventControllerScrollFlags::VERTICAL | EventControllerScrollFlags::DISCRETE,
+            );
+            let st_s = Rc::clone(&state);
+            scroll.connect_scroll(move |_, _dx, dy| {
+                let (enabled, debounce_ms, invert) = {
+                    let s = st_s.borrow();
+                    (
+                        s.config.workspaces.infinite_scroll,
+                        s.config.workspaces.scroll_debounce_ms.max(40),
+                        s.config.workspaces.invert_scroll,
+                    )
+                };
+                if !enabled {
+                    return glib::Propagation::Proceed;
                 }
-
-                if ws_cfg.pill_geometry != "dot" && ws_cfg.pill_geometry != "capsule" {
-                    for win in ws.windows.iter().take(3) {
-                        let icon = DrawingArea::new();
-                        icon.set_content_width(13);
-                        icon.set_content_height(13);
-                        let class_name = win.class.clone();
-                        let p_clone = pal.clone();
-                        icon.set_draw_func(move |_, cr, w, h| {
-                            draw_app_badge_dot(
-                                cr,
-                                f64::from(w),
-                                f64::from(h),
-                                &class_name,
-                                active,
-                                &p_clone,
-                            );
-                        });
-                        row.append(&icon);
-                    }
+                let mut last = last_ws_scroll.borrow_mut();
+                if last.elapsed() < Duration::from_millis(debounce_ms) {
+                    return glib::Propagation::Stop;
                 }
-
-                btn.set_child(Some(&row));
-                btn.connect_clicked(move |_| {
-                    let _ = focus_workspace(&ws_id.to_string());
-                });
-
-                if ws_cfg.hover_window_peek && !ws.windows.is_empty() {
-                    let motion = EventControllerMotion::new();
-                    let set_dd_h = Rc::clone(&set_dd);
-                    let st_h = Rc::clone(&state);
-                    motion.connect_enter(move |_, _, _| {
-                        if st_h.borrow().active_dropdown == DropdownKind::None {
-                            set_dd_h(DropdownKind::WorkspacePeek(ws_id));
-                        }
-                    });
-                    btn.add_controller(motion);
+                if dy.abs() < 0.05 {
+                    return glib::Propagation::Proceed;
                 }
-
-                container.append(&btn);
-            }
-
-            // Debounced dynamic workspace scrolling (r+1 / r-1)
-            if ws_cfg.infinite_scroll {
-                let scroll = EventControllerScroll::new(
-                    EventControllerScrollFlags::VERTICAL | EventControllerScrollFlags::DISCRETE,
-                );
-                let debounce_ms = ws_cfg.scroll_debounce_ms.max(40);
-                let invert = ws_cfg.invert_scroll;
-                scroll.connect_scroll(move |_, _dx, dy| {
-                    let mut last = last_ws_scroll.borrow_mut();
-                    if last.elapsed() < Duration::from_millis(debounce_ms) {
-                        return glib::Propagation::Stop;
-                    }
-                    if dy.abs() < 0.05 {
-                        return glib::Propagation::Proceed;
-                    }
-                    *last = Instant::now();
-                    let forward = if invert { dy < 0.0 } else { dy > 0.0 };
-                    let target = if forward { "r+1" } else { "r-1" };
+                *last = Instant::now();
+                let forward = if invert { dy < 0.0 } else { dy > 0.0 };
+                let target = if forward { "r+1" } else { "r-1" };
+                spawn_bg(move || {
                     let _ = focus_workspace(target);
-                    glib::Propagation::Stop
                 });
-                container.add_controller(scroll);
-            }
+                glib::Propagation::Stop
+            });
+            container.add_controller(scroll);
 
+            *ws_holder.borrow_mut() = Some(container.clone());
             Some(container.upcast())
         }
         "active-window" => {
-            let title = if st.hypr.active_window_class.is_empty() {
-                "Desktop".to_string()
-            } else {
-                st.hypr.active_window_class.clone()
-            };
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
-            let lbl = Label::new(Some(&title));
+            let lbl = Label::new(Some("Desktop"));
             lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             lbl.set_max_width_chars(20);
+            live_widgets.borrow_mut().active_win_lbl = Some(lbl.clone());
             btn.set_child(Some(&lbl));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::Dashboard));
             Some(btn.upcast())
         }
         "zoom-hud" => {
-            if !st.config.display_zoom.show_hud_pill || st.zoom_factor <= 1.02 {
-                return None;
-            }
-            let btn = Button::with_label(&format!("{:.2}x", st.zoom_factor));
+            let btn = Button::with_label("1.00x");
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-badge");
             btn.add_css_class("aether-mono");
+            btn.set_visible(false);
             btn.set_tooltip_text(Some("Click to reset display zoom"));
             let st_z = Rc::clone(&state);
-            btn.connect_clicked(move |_| {
-                let _ = aether_core::hyprland::set_cursor_zoom(1.0);
+            btn.connect_clicked(move |b| {
                 st_z.borrow_mut().zoom_factor = 1.0;
+                b.set_visible(false);
+                spawn_bg(|| {
+                    let _ = aether_core::hyprland::set_cursor_zoom(1.0);
+                });
             });
+            live_widgets.borrow_mut().zoom_btn = Some(btn.clone());
             Some(btn.upcast())
         }
         "telemetry" => {
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
-            let lbl = Label::new(Some(&format!(
-                "CPU {:2.0}%  RAM {:2.0}%",
-                st.telemetry.cpu_percent, st.telemetry.ram_percent
-            )));
+            let lbl = Label::new(Some("CPU  0%  RAM  0%"));
             lbl.add_css_class("aether-mono");
             lbl.add_css_class("aether-secondary");
+            live_widgets.borrow_mut().telemetry_lbl = Some(lbl.clone());
             btn.set_child(Some(&lbl));
             btn.set_tooltip_text(Some("Open Process Monitor"));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::ProcessMonitor));
@@ -1030,22 +945,32 @@ fn build_bar_module(
         }
         "audio" => {
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
             let row = GtkBox::new(Orientation::Horizontal, 5);
             row.set_valign(Align::Center);
             let icon = DrawingArea::new();
             icon.set_content_width(18);
             icon.set_content_height(18);
-            let vol = st.audio.output_volume;
-            let muted = st.audio.output_muted;
-            let stroke = st.config.icons.stroke_weight;
-            let pal = st.palette.clone();
+            icon.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             icon.set_draw_func(move |_, cr, w, h| {
-                draw_volume_icon(cr, f64::from(w), f64::from(h), vol, muted, stroke, &pal);
+                let s = st_d.borrow();
+                draw_volume_icon(
+                    cr,
+                    f64::from(w),
+                    f64::from(h),
+                    s.audio.output_volume,
+                    s.audio.output_muted,
+                    s.config.icons.stroke_weight,
+                    &s.palette,
+                );
             });
-            let lbl = Label::new(Some(&format!("{:.0}%", vol)));
+            let lbl = Label::new(Some("100%"));
             lbl.add_css_class("aether-mono");
             lbl.add_css_class("aether-secondary");
+            live_widgets.borrow_mut().icon_areas.push(icon.clone());
+            live_widgets.borrow_mut().audio_lbl = Some(lbl.clone());
             row.append(&icon);
             row.append(&lbl);
             btn.set_child(Some(&row));
@@ -1054,23 +979,28 @@ fn build_bar_module(
         }
         "network" => {
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
             let icon = DrawingArea::new();
             icon.set_content_width(18);
             icon.set_content_height(18);
-            let enabled = st.network.wifi_enabled;
-            let signal = st.network.signal;
-            let stroke = st.config.icons.stroke_weight;
-            let pal = st.palette.clone();
+            icon.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             icon.set_draw_func(move |_, cr, w, h| {
-                draw_wifi_icon(cr, f64::from(w), f64::from(h), enabled, signal, stroke, &pal);
+                let s = st_d.borrow();
+                draw_wifi_icon(
+                    cr,
+                    f64::from(w),
+                    f64::from(h),
+                    s.network.wifi_enabled,
+                    s.network.signal,
+                    s.config.icons.stroke_weight,
+                    &s.palette,
+                );
             });
+            live_widgets.borrow_mut().icon_areas.push(icon.clone());
             btn.set_child(Some(&icon));
-            btn.set_tooltip_text(Some(if st.network.connected_ssid.is_empty() {
-                "Network"
-            } else {
-                st.network.connected_ssid.as_str()
-            }));
+            btn.set_tooltip_text(Some("Wi-Fi & Network"));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::ControlCenter));
             Some(btn.upcast())
         }
@@ -1079,6 +1009,7 @@ fn build_bar_module(
                 return None;
             }
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
             let row = GtkBox::new(Orientation::Horizontal, 6);
             row.set_valign(Align::Center);
@@ -1087,84 +1018,94 @@ fn build_bar_module(
             let icon = DrawingArea::new();
             icon.set_content_width(if style == "ring" { 20 } else { 28 });
             icon.set_content_height(18);
-            let pct = st.battery.percent;
-            let charging = st.battery.charging;
-            let stroke = st.config.icons.stroke_weight;
-            let pal = st.palette.clone();
-            let style_draw = style.clone();
+            icon.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             icon.set_draw_func(move |_, cr, w, h| {
+                let s = st_d.borrow();
                 draw_battery_icon(
                     cr,
                     (f64::from(w), f64::from(h)),
-                    pct,
-                    charging,
-                    &style_draw,
-                    stroke,
-                    &pal,
+                    s.battery.percent,
+                    s.battery.charging,
+                    &s.config.icons.battery_style,
+                    s.config.icons.stroke_weight,
+                    &s.palette,
                 );
             });
+            live_widgets.borrow_mut().icon_areas.push(icon.clone());
             row.append(&icon);
 
             if st.config.icons.show_battery_percent && style != "percentage-inside" {
-                let lbl = Label::new(Some(&format!("{:.0}%", pct)));
+                let lbl = Label::new(Some("100%"));
                 lbl.add_css_class("aether-mono");
                 lbl.add_css_class("aether-secondary");
+                live_widgets.borrow_mut().battery_lbl = Some(lbl.clone());
                 row.append(&lbl);
             }
 
             btn.set_child(Some(&row));
-            btn.set_tooltip_text(Some(&format!(
-                "Battery {:.0}% ({:.1}W | Health {:.0}%)",
-                st.battery.percent, st.battery.power_watts, st.battery.health_percent
-            )));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::Dashboard));
             Some(btn.upcast())
         }
         "notifications" => {
             let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
             let icon = DrawingArea::new();
             icon.set_content_width(18);
             icon.set_content_height(18);
-            let unread = st.notifications.len();
-            let dnd = st.config.control_center.dnd_enabled;
-            let stroke = st.config.icons.stroke_weight;
-            let pal = st.palette.clone();
+            icon.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             icon.set_draw_func(move |_, cr, w, h| {
-                draw_bell_icon(cr, f64::from(w), f64::from(h), unread, dnd, stroke, &pal);
+                let s = st_d.borrow();
+                draw_bell_icon(
+                    cr,
+                    f64::from(w),
+                    f64::from(h),
+                    s.notifications.len(),
+                    s.config.control_center.dnd_enabled,
+                    s.config.icons.stroke_weight,
+                    &s.palette,
+                );
             });
+            live_widgets.borrow_mut().icon_areas.push(icon.clone());
             btn.set_child(Some(&icon));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::Notifications));
             Some(btn.upcast())
         }
         "clock" => {
-            let fmt = if st.config.lockscreen.format_24h {
-                "%a %d %b  %H:%M"
-            } else {
-                "%a %d %b  %I:%M %p"
-            };
-            let btn = Button::with_label(&Local::now().format(fmt).to_string());
+            let btn = Button::new();
+            btn.set_valign(Align::Center);
             btn.add_css_class("aether-bar-pill");
-            btn.add_css_class("aether-tnum");
+            let lbl = Label::new(Some("00:00"));
+            lbl.add_css_class("aether-tnum");
+            live_widgets.borrow_mut().clock_lbl = Some(lbl.clone());
+            btn.set_child(Some(&lbl));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::Calendar));
             Some(btn.upcast())
         }
         "control-trigger" => {
             let btn = Button::new();
-            btn.add_css_class(if st.active_dropdown == DropdownKind::ControlCenter {
-                "aether-bar-pill-active"
-            } else {
-                "aether-bar-pill"
-            });
+            btn.set_valign(Align::Center);
+            btn.add_css_class("aether-bar-pill");
             let icon = DrawingArea::new();
             icon.set_content_width(18);
             icon.set_content_height(18);
-            let active = st.active_dropdown == DropdownKind::ControlCenter;
-            let stroke = st.config.icons.stroke_weight;
-            let pal = st.palette.clone();
+            icon.set_valign(Align::Center);
+            let st_d = Rc::clone(&state);
             icon.set_draw_func(move |_, cr, w, h| {
-                draw_control_sliders_icon(cr, f64::from(w), f64::from(h), active, stroke, &pal);
+                let s = st_d.borrow();
+                draw_control_sliders_icon(
+                    cr,
+                    f64::from(w),
+                    f64::from(h),
+                    s.active_dropdown == DropdownKind::ControlCenter,
+                    s.config.icons.stroke_weight,
+                    &s.palette,
+                );
             });
+            live_widgets.borrow_mut().icon_areas.push(icon.clone());
+            live_widgets.borrow_mut().control_btn = Some(btn.clone());
             btn.set_child(Some(&icon));
             btn.set_tooltip_text(Some("Control Center (SUPER+C)"));
             btn.connect_clicked(move |_| toggle_dd(DropdownKind::ControlCenter));

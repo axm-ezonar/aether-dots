@@ -212,7 +212,8 @@ window, .aether-transparent {{
     border: 1px solid {rim_color};
     border-top-color: {top_rim};
     border-radius: {pill_r}px;
-    padding: 3px 8px;
+    padding: 0px 9px;
+    min-height: 26px;
     color: {text_primary};
 }}
 
@@ -223,6 +224,9 @@ window, .aether-transparent {{
 .aether-bar-pill-active {{
     background-color: {primary_soft};
     border: 1px solid {primary_border};
+    border-radius: {pill_r}px;
+    padding: 0px 9px;
+    min-height: 26px;
     color: {text_primary};
 }}
 
@@ -231,7 +235,16 @@ window, .aether-transparent {{
     border: 1px solid {rim_color};
     border-top-color: {top_rim};
     border-radius: {pill_r}px;
-    padding: 2px 4px;
+    padding: 0px 4px;
+    min-height: 26px;
+}}
+
+.aether-dropdown-glass {{
+    background-color: {panel_bg};
+    border: 1px solid {rim_color};
+    border-top-color: {top_rim};
+    border-radius: {outer_r}px;
+    box-shadow: inset 0 1px 0 {top_rim};
 }}
 
 .aether-ws-pill {{

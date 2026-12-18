@@ -128,17 +128,17 @@ pub fn draw_wifi_icon(
     palette: &ResolvedPalette,
 ) {
     let cx = w * 0.5;
-    let cy = h * 0.78;
+    let cy = h * 0.74;
     let (tr, tg, tb) = palette.text_primary.as_f64();
     let (pr, pg, pb) = palette.primary.as_f64();
-    cr.set_line_width(stroke.clamp(1.3, 2.2));
+    cr.set_line_width(stroke.clamp(1.3, 2.0));
     cr.set_line_cap(cairo::LineCap::Round);
 
     let level = if !enabled {
         0
     } else if signal >= 72 {
         3
-    } else if signal >= 40 {
+    } else if signal >= 38 {
         2
     } else if signal > 0 {
         1
@@ -146,31 +146,33 @@ pub fn draw_wifi_icon(
         0
     };
 
+    let step = h.min(w) * 0.165;
     for idx in 1..=3 {
-        let radius = (w.min(h) * 0.19) * f64::from(idx);
+        let radius = step * f64::from(idx) + 0.6;
         if idx <= level {
-            cr.set_source_rgba(pr, pg, pb, 0.95);
+            cr.set_source_rgba(pr, pg, pb, 0.96);
         } else {
-            cr.set_source_rgba(tr, tg, tb, 0.24);
+            cr.set_source_rgba(tr, tg, tb, 0.28);
         }
         cr.new_sub_path();
-        cr.arc(cx, cy, radius, -PI * 0.78, -PI * 0.22);
+        cr.arc(cx, cy, radius, -PI * 0.75, -PI * 0.25);
         let _ = cr.stroke();
     }
 
     if enabled && level > 0 {
-        cr.set_source_rgba(pr, pg, pb, 0.96);
+        cr.set_source_rgba(pr, pg, pb, 0.98);
     } else {
-        cr.set_source_rgba(tr, tg, tb, 0.40);
+        cr.set_source_rgba(tr, tg, tb, 0.45);
     }
-    cr.arc(cx, cy, 1.6, 0.0, PI * 2.0);
+    cr.new_sub_path();
+    cr.arc(cx, cy, 1.5, 0.0, PI * 2.0);
     let _ = cr.fill();
 
     if !enabled {
         let (er, eg, eb) = palette.error.as_f64();
-        cr.set_source_rgba(er, eg, eb, 0.92);
-        cr.move_to(w * 0.2, h * 0.2);
-        cr.line_to(w * 0.8, h * 0.8);
+        cr.set_source_rgba(er, eg, eb, 0.90);
+        cr.move_to(w * 0.22, h * 0.22);
+        cr.line_to(w * 0.78, h * 0.78);
         let _ = cr.stroke();
     }
 }

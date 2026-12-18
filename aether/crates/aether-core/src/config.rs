@@ -345,7 +345,7 @@ impl Default for DockConfig {
         Self {
             enabled: true,
             position: "bottom".to_string(),
-            visibility: "smart-dodge".to_string(),
+            visibility: "auto-hide".to_string(),
             icon_size: 40,
             hover_magnification: 1.32,
             spacing: 8,

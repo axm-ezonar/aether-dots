@@ -5,6 +5,7 @@ use aether_core::dbus::{
     BatteryState, BluetoothState, DesktopNotification, MediaState, NetworkState, SyncedLyrics,
 };
 use aether_core::hyprland::{HyprSnapshot, SavedVisualState};
+use aether_core::spawn_bg;
 use aether_core::system::{CpuTimes, TelemetrySnapshot, WeatherData};
 use aether_core::wallpaper::query_live_wallpaper;
 use aether_ui::glass::build_shell_css;
@@ -26,13 +27,11 @@ pub enum DropdownKind {
     Clipboard,
     ProcessMonitor,
     IslandDeck,
-    WorkspacePeek(i32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum IslandMode {
     Idle,
-    HoverPeek,
     Expanded,
 }
 
@@ -93,7 +92,6 @@ impl AppState {
         let battery = aether_core::dbus::read_battery_state();
         let mut cpu_times = aether_core::system::read_cpu_times();
         let telemetry = aether_core::system::read_telemetry(&mut cpu_times);
-        let audio = aether_core::audio::query_audio_state();
         let zoom_factor = aether_core::hyprland::get_cursor_zoom();
 
         let mut cpu_history = VecDeque::with_capacity(32);
@@ -104,6 +102,13 @@ impl AppState {
             ram_history.push_back(telemetry.ram_percent);
             temp_history.push_back(telemetry.temp_c);
         }
+
+        // Seed network state as enabled until first async probe returns so icon never flashes error red.
+        let network = NetworkState {
+            wifi_enabled: true,
+            signal: 75,
+            ..Default::default()
+        };
 
         Self {
             config,
@@ -119,8 +124,11 @@ impl AppState {
             cpu_history,
             ram_history,
             temp_history,
-            audio,
-            network: NetworkState::default(),
+            audio: AudioState {
+                output_volume: 100.0,
+                ..Default::default()
+            },
+            network,
             bluetooth: BluetoothState::default(),
             notifications: Vec::new(),
             weather: None,
@@ -130,7 +138,7 @@ impl AppState {
             game_mode: false,
             focus_mode: false,
             saved_visual: None,
-            recording: aether_core::system::is_recording(),
+            recording: false,
             pomodoro_running: false,
             pomodoro_remaining_sec: 25 * 60,
             spectrum: Arc::new(SpectrumFeed::new(18)),
@@ -157,11 +165,7 @@ impl AppState {
     }
 
     pub fn recompute_palette_and_css(&mut self, sync_os: bool) {
-        let wp = self
-            .active_wallpaper
-            .clone()
-            .or_else(|| query_live_wallpaper(&self.config));
-        self.active_wallpaper = wp.clone();
+        let wp = self.active_wallpaper.clone();
         self.palette = resolve_palette(&self.config, wp.as_deref());
         let css = build_shell_css(&self.config, &self.palette);
         self.css_provider.load_from_string(&css);
@@ -170,7 +174,7 @@ impl AppState {
         if sync_os {
             let cfg_clone = self.config.clone();
             let pal_clone = self.palette.clone();
-            std::thread::spawn(move || {
+            spawn_bg(move || {
                 sync_system_themes(&cfg_clone, &pal_clone);
             });
         }
@@ -180,10 +184,14 @@ impl AppState {
         let _ = self.config.save();
         self.recompute_palette_and_css(sync_os);
         if sync_hypr {
-            aether_core::hyprland::apply_runtime_settings(&self.config);
+            let cfg_clone = self.config.clone();
+            spawn_bg(move || {
+                aether_core::hyprland::apply_runtime_settings(&cfg_clone);
+            });
         }
     }
 
+    /// Only runs PipeWire/cava capture while an explicit visualizer drawer is open and unobstructed.
     pub fn should_run_spectrum(&self) -> bool {
         if self.game_mode && self.config.power.game_mode_pause_visualizers {
             return false;
@@ -194,7 +202,7 @@ impl AppState {
         matches!(
             self.active_dropdown,
             DropdownKind::Dashboard | DropdownKind::IslandDeck
-        ) || self.island_mode != IslandMode::Idle
+        )
     }
 
     pub fn sync_spectrum_lifecycle(&self) {
@@ -213,7 +221,6 @@ pub fn notify_ui_refresh(state: &SharedState) {
             let st = state.borrow();
             std::ptr::from_ref(st.refresh_callbacks[i].as_ref())
         };
-        // Callbacks are registered once at shell startup and live for the entire app lifetime.
         unsafe { (*cb_ptr)() };
     }
 }

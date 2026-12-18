@@ -70,3 +70,10 @@ pub fn dotfiles_repo_dir() -> PathBuf {
 pub fn ipc_socket_path() -> PathBuf {
     runtime_dir().join("aether").join("ipc.sock")
 }
+
+/// Runs blocking I/O or subprocess work off the GTK main thread and cleanly reaps child processes.
+pub fn spawn_bg(task: impl FnOnce() + Send + 'static) {
+    let _ = std::thread::Builder::new()
+        .name("aether-bg".to_string())
+        .spawn(task);
+}

@@ -3,7 +3,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
-use std::process::Command;
+use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 use tokio::sync::mpsc;
@@ -415,6 +415,7 @@ pub struct NetworkState {
 pub fn query_network_state() -> NetworkState {
     let wifi_enabled = Command::new("nmcli")
         .args(["radio", "wifi"])
+        .stdin(Stdio::null())
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).trim() == "enabled")
         .unwrap_or(false);
@@ -437,6 +438,7 @@ pub fn query_network_state() -> NetworkState {
             "--rescan",
             "no",
         ])
+        .stdin(Stdio::null())
         .output()
     {
         let mut seen = std::collections::HashSet::new();
@@ -496,6 +498,7 @@ pub struct BluetoothState {
 pub fn query_bluetooth_state() -> BluetoothState {
     let powered = Command::new("bluetoothctl")
         .arg("show")
+        .stdin(Stdio::null())
         .output()
         .map(|o| String::from_utf8_lossy(&o.stdout).contains("Powered: yes"))
         .unwrap_or(false);
@@ -509,6 +512,7 @@ pub fn query_bluetooth_state() -> BluetoothState {
 
     let connected_set: std::collections::HashSet<String> = Command::new("bluetoothctl")
         .args(["devices", "Connected"])
+        .stdin(Stdio::null())
         .output()
         .map(|o| {
             String::from_utf8_lossy(&o.stdout)
@@ -518,7 +522,11 @@ pub fn query_bluetooth_state() -> BluetoothState {
         })
         .unwrap_or_default();
 
-    if let Ok(out) = Command::new("bluetoothctl").arg("devices").output() {
+    if let Ok(out) = Command::new("bluetoothctl")
+        .arg("devices")
+        .stdin(Stdio::null())
+        .output()
+    {
         for line in String::from_utf8_lossy(&out.stdout).lines() {
             let mut parts = line.splitn(3, ' ');
             let _prefix = parts.next();

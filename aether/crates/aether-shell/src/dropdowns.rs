@@ -5,19 +5,19 @@ use aether_core::audio::{
 use aether_core::dbus::{
     connect_wifi, set_bluetooth_powered, set_wifi_enabled, toggle_bluetooth_device,
 };
-use aether_core::hyprland::{
-    apply_game_mode, apply_screen_shader, exec_cmd, focus_window,
-};
+use aether_core::hyprland::{apply_game_mode, apply_screen_shader, exec_cmd};
+use aether_core::spawn_bg;
 use aether_core::system::{
     clear_clipboard, copy_clip_entry, delete_clip_entry, list_clipboard, list_processes,
     set_brightness_percent, set_night_light, set_power_profile, terminate_process,
     toggle_recording,
 };
 use aether_ui::widgets::{draw_audio_spectrum, draw_sparkline, make_section_card, make_slider_row};
+use chrono::Local;
 use gtk4::prelude::*;
 use gtk4::{
     Align, Box as GtkBox, Button, Calendar, DrawingArea, Entry, Label, Orientation, Picture,
-    ScrolledWindow,
+    PolicyType, ScrolledWindow,
 };
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -58,8 +58,8 @@ pub fn build_dropdown_content(
     }
 
     let root = GtkBox::new(Orientation::Vertical, 12);
-    root.set_margin_top(14);
-    root.set_margin_bottom(14);
+    root.set_margin_top(16);
+    root.set_margin_bottom(16);
     root.set_margin_start(16);
     root.set_margin_end(16);
     root.set_hexpand(true);
@@ -74,7 +74,6 @@ pub fn build_dropdown_content(
         DropdownKind::Clipboard => build_clipboard(&root, close_cb),
         DropdownKind::ProcessMonitor => build_process_monitor(&root),
         DropdownKind::IslandDeck => build_island_deck(&root, state, controller),
-        DropdownKind::WorkspacePeek(ws_id) => build_workspace_peek(&root, state, ws_id, close_cb),
         DropdownKind::None => {}
     }
 
@@ -88,14 +87,22 @@ fn build_dashboard(
     open_settings: SettingsOpener,
     controller: Rc<RefCell<DropdownController>>,
 ) {
-    let header = GtkBox::new(Orientation::Horizontal, 8);
-    let title = Label::new(Some("Unified Dashboard"));
+    // Symmetric header with title + date subtitle on left and Settings Studio action on right
+    let header = GtkBox::new(Orientation::Horizontal, 12);
+    let title_col = GtkBox::new(Orientation::Vertical, 2);
+    title_col.set_hexpand(true);
+    let title = Label::new(Some("Dashboard"));
     title.add_css_class("aether-title");
-    title.set_hexpand(true);
     title.set_halign(Align::Start);
+    let date_sub = Label::new(Some(&Local::now().format("%A, %d %B %Y").to_string()));
+    date_sub.add_css_class("aether-muted");
+    date_sub.set_halign(Align::Start);
+    title_col.append(&title);
+    title_col.append(&date_sub);
 
     let settings_btn = Button::with_label("Settings Studio");
     settings_btn.add_css_class("aether-btn");
+    settings_btn.set_valign(Align::Center);
     {
         let close_c = Rc::clone(&close_cb);
         let open_s = Rc::clone(&open_settings);
@@ -106,19 +113,21 @@ fn build_dashboard(
             }
         });
     }
-    header.append(&title);
+    header.append(&title_col);
     header.append(&settings_btn);
     root.append(&header);
 
+    // Balanced 2-column symmetric grid filling 100% height cleanly
     let cols = GtkBox::new(Orientation::Horizontal, 12);
     cols.set_homogeneous(true);
     cols.set_vexpand(true);
 
-    // Left Column: Media Deck + Audio Spectrum + Telemetry Sparklines
-    let left = GtkBox::new(Orientation::Vertical, 10);
+    let left = GtkBox::new(Orientation::Vertical, 12);
+    left.set_vexpand(true);
 
+    // Left Card 1: Media & Live Spectrum
     if state.borrow().config.dashboard.show_media {
-        let card = make_section_card("Media & Spectrum", None);
+        let card = make_section_card("Media & Visualizer", None);
         let (track, artist, status) = state
             .borrow()
             .media
@@ -126,23 +135,31 @@ fn build_dashboard(
             .map(|m| (m.title.clone(), m.artist.clone(), m.status.clone()))
             .unwrap_or_else(|| {
                 (
-                    "Nothing playing".to_string(),
-                    "MPRIS idle".to_string(),
-                    "Stopped".to_string(),
+                    "No Active Media".to_string(),
+                    "MPRIS standby".to_string(),
+                    "Idle".to_string(),
                 )
             });
 
+        let trk_row = GtkBox::new(Orientation::Horizontal, 8);
         let trk_lbl = Label::new(Some(&track));
         trk_lbl.set_halign(Align::Start);
+        trk_lbl.set_hexpand(true);
         trk_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
-        let art_lbl = Label::new(Some(&format!("{artist}  [{status}]")));
+        let status_badge = Label::new(Some(&status));
+        status_badge.add_css_class("aether-badge");
+        trk_row.append(&trk_lbl);
+        trk_row.append(&status_badge);
+        card.append(&trk_row);
+
+        let art_lbl = Label::new(Some(&artist));
         art_lbl.set_halign(Align::Start);
         art_lbl.add_css_class("aether-muted");
-        card.append(&trk_lbl);
+        art_lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
         card.append(&art_lbl);
 
         let spec = DrawingArea::new();
-        spec.set_content_height(44);
+        spec.set_content_height(46);
         spec.set_hexpand(true);
         {
             let st_s = Rc::clone(&state);
@@ -163,13 +180,16 @@ fn build_dashboard(
         card.append(&spec);
 
         let controls = GtkBox::new(Orientation::Horizontal, 8);
-        for (lbl, arg) in [("Prev", "previous"), ("Play / Pause", "play-pause"), ("Next", "next")] {
+        controls.set_homogeneous(true);
+        for (lbl, arg) in [("Previous", "previous"), ("Play / Pause", "play-pause"), ("Next", "next")] {
             let b = Button::with_label(lbl);
             b.add_css_class("aether-btn");
-            b.set_hexpand(true);
             let cmd_arg = arg.to_string();
             b.connect_clicked(move |_| {
-                let _ = std::process::Command::new("playerctl").arg(&cmd_arg).spawn();
+                let a = cmd_arg.clone();
+                spawn_bg(move || {
+                    let _ = std::process::Command::new("playerctl").arg(&a).status();
+                });
             });
             controls.append(&b);
         }
@@ -177,29 +197,51 @@ fn build_dashboard(
         left.append(&card);
     }
 
+    // Left Card 2: System Telemetry (3 labeled sparkline tiles + clean battery footer, fills remaining height)
     if state.borrow().config.dashboard.show_telemetry {
         let card = make_section_card("System Telemetry", None);
-        let st = state.borrow();
-        let summary = Label::new(Some(&format!(
-            "CPU {:.0}%   RAM {:.1}/{:.0}GB   TEMP {:.0}C   BAT {:.0}% ({:.1}W)",
-            st.telemetry.cpu_percent,
-            st.telemetry.ram_used_gb,
-            st.telemetry.ram_total_gb,
-            st.telemetry.temp_c,
-            st.battery.percent,
-            st.battery.power_watts
-        )));
-        summary.set_halign(Align::Start);
-        summary.add_css_class("aether-mono");
-        summary.add_css_class("aether-secondary");
-        drop(st);
-        card.append(&summary);
+        card.set_vexpand(true);
+
+        let (cpu_p, ram_p, temp_c, bat_p, bat_w, bat_h) = {
+            let st = state.borrow();
+            (
+                st.telemetry.cpu_percent,
+                st.telemetry.ram_percent,
+                st.telemetry.temp_c,
+                st.battery.percent,
+                st.battery.power_watts,
+                st.battery.health_percent,
+            )
+        };
 
         let spark_row = GtkBox::new(Orientation::Horizontal, 8);
         spark_row.set_homogeneous(true);
-        for idx in 0..3 {
+        spark_row.set_vexpand(true);
+
+        let specs = [
+            (0usize, "CPU", format!("{cpu_p:.0}%")),
+            (1usize, "RAM", format!("{ram_p:.0}%")),
+            (2usize, "TEMP", format!("{temp_c:.0}°C")),
+        ];
+        for (idx, metric, val_text) in specs {
+            let tile = GtkBox::new(Orientation::Vertical, 4);
+            tile.set_vexpand(true);
+
+            let top = GtkBox::new(Orientation::Horizontal, 4);
+            let m_lbl = Label::new(Some(metric));
+            m_lbl.add_css_class("aether-muted");
+            m_lbl.set_halign(Align::Start);
+            m_lbl.set_hexpand(true);
+            let v_lbl = Label::new(Some(&val_text));
+            v_lbl.add_css_class("aether-mono");
+            v_lbl.add_css_class("aether-secondary");
+            top.append(&m_lbl);
+            top.append(&v_lbl);
+            tile.append(&top);
+
             let area = DrawingArea::new();
-            area.set_content_height(52);
+            area.set_content_height(64);
+            area.set_vexpand(true);
             let st_s = Rc::clone(&state);
             area.set_draw_func(move |_, cr, w, h| {
                 let st = st_s.borrow();
@@ -211,54 +253,72 @@ fn build_dashboard(
                 draw_sparkline(cr, f64::from(w), f64::from(h), &data, accent, &st.palette);
             });
             controller.borrow_mut().telemetry_areas.push(area.clone());
-            spark_row.append(&area);
+            tile.append(&area);
+            spark_row.append(&tile);
         }
         card.append(&spark_row);
+
+        let bat_foot = Label::new(Some(&format!(
+            "Battery {:.0}%   ·   {:.1}W   ·   Health {:.0}%",
+            bat_p, bat_w, bat_h
+        )));
+        bat_foot.set_halign(Align::Start);
+        bat_foot.add_css_class("aether-mono");
+        bat_foot.add_css_class("aether-muted");
+        card.append(&bat_foot);
+
         left.append(&card);
     }
 
-    // Right Column: Weather + Quick Profiles + Quick To-Do
-    let right = GtkBox::new(Orientation::Vertical, 10);
+    // Right column: Weather + Quick Profiles + Quick Agenda (balanced height)
+    let right = GtkBox::new(Orientation::Vertical, 12);
+    right.set_vexpand(true);
 
     if state.borrow().config.dashboard.show_weather {
-        let card = make_section_card("Local Weather", None);
+        let card = make_section_card("Weather", None);
         if let Some(ref wx) = state.borrow().weather {
             let unit = if state.borrow().config.dashboard.weather_units == "fahrenheit" {
                 "F"
             } else {
                 "C"
             };
-            let hero = Label::new(Some(&format!(
-                "{}: {:.0}°{}  —  {}",
-                wx.location, wx.temp, unit, wx.condition
+            let hero_row = GtkBox::new(Orientation::Horizontal, 12);
+            let temp_lbl = Label::new(Some(&format!("{:.0}°{unit}", wx.temp)));
+            temp_lbl.add_css_class("aether-hero");
+            temp_lbl.add_css_class("aether-tnum");
+            let meta_col = GtkBox::new(Orientation::Vertical, 2);
+            meta_col.set_valign(Align::Center);
+            let loc_lbl = Label::new(Some(&format!("{}  ·  {}", wx.location, wx.condition)));
+            loc_lbl.set_halign(Align::Start);
+            let wind_lbl = Label::new(Some(&format!(
+                "Feels like {:.0}°{unit}  ·  Wind {:.0} km/h",
+                wx.apparent, wx.wind_kph
             )));
-            hero.set_halign(Align::Start);
-            hero.add_css_class("aether-tnum");
-            card.append(&hero);
-
-            let sub = Label::new(Some(&format!(
-                "Feels like {:.0}°{}  |  Wind {:.0} km/h",
-                wx.apparent, unit, wx.wind_kph
-            )));
-            sub.set_halign(Align::Start);
-            sub.add_css_class("aether-muted");
-            card.append(&sub);
+            wind_lbl.set_halign(Align::Start);
+            wind_lbl.add_css_class("aether-muted");
+            meta_col.append(&loc_lbl);
+            meta_col.append(&wind_lbl);
+            hero_row.append(&temp_lbl);
+            hero_row.append(&meta_col);
+            card.append(&hero_row);
 
             let days = GtkBox::new(Orientation::Horizontal, 6);
             days.set_homogeneous(true);
             for d in wx.forecast.iter().take(5) {
                 let col = GtkBox::new(Orientation::Vertical, 2);
+                col.set_halign(Align::Center);
                 let day_lbl = Label::new(Some(d.date.get(5..).unwrap_or(&d.date)));
                 day_lbl.add_css_class("aether-muted");
                 let hi_lo = Label::new(Some(&format!("{:.0}/{:.0}°", d.temp_max, d.temp_min)));
                 hi_lo.add_css_class("aether-mono");
+                hi_lo.add_css_class("aether-secondary");
                 col.append(&day_lbl);
                 col.append(&hi_lo);
                 days.append(&col);
             }
             card.append(&days);
         } else {
-            let lbl = Label::new(Some("Weather syncing from Open-Meteo..."));
+            let lbl = Label::new(Some("Syncing local forecast..."));
             lbl.set_halign(Align::Start);
             lbl.add_css_class("aether-muted");
             card.append(&lbl);
@@ -266,16 +326,17 @@ fn build_dashboard(
         right.append(&card);
     }
 
-    let profile_card = make_section_card("Quick Profiles", None);
+    let profile_card = make_section_card("Quick Surface Style", None);
     let prof_row = GtkBox::new(Orientation::Horizontal, 8);
     prof_row.set_homogeneous(true);
+    let active_style = state.borrow().config.theme.style.clone();
     for (label, style) in [
         ("Liquid Glass", "liquid-glass"),
         ("Frosted", "frosted-crystal"),
         ("OLED", "oled-contrast"),
     ] {
         let b = Button::with_label(label);
-        b.add_css_class(if state.borrow().config.theme.style == style {
+        b.add_css_class(if active_style == style {
             "aether-btn-accent"
         } else {
             "aether-btn"
@@ -296,13 +357,12 @@ fn build_dashboard(
     right.append(&profile_card);
 
     if state.borrow().config.dashboard.show_todo {
-        let todo_card = make_section_card("Quick Agenda", None);
+        let todo_card = make_section_card("Agenda", None);
+        todo_card.set_vexpand(true);
         let todos = state.borrow().config.dashboard.todos.clone();
         for (idx, item) in todos.iter().enumerate() {
-            let row = GtkBox::new(Orientation::Horizontal, 8);
             let chk = gtk4::CheckButton::with_label(&item.text);
             chk.set_active(item.done);
-            chk.set_hexpand(true);
             let st_t = Rc::clone(&state);
             chk.connect_toggled(move |c| {
                 let mut st = st_t.borrow_mut();
@@ -311,8 +371,7 @@ fn build_dashboard(
                     let _ = st.config.save();
                 }
             });
-            row.append(&chk);
-            todo_card.append(&row);
+            todo_card.append(&chk);
         }
         right.append(&todo_card);
     }
@@ -329,14 +388,11 @@ fn build_control_center(
     open_settings: SettingsOpener,
 ) {
     let scroller = ScrolledWindow::new();
-    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_vexpand(true);
     let inner = GtkBox::new(Orientation::Vertical, 10);
 
-    // Quick toggles grid
-    let quick_row = GtkBox::new(Orientation::Horizontal, 8);
-    quick_row.set_homogeneous(true);
-    let (wifi_on, bt_on, dnd_on, caff_on, night_on, game_on, focus_on) = {
+    let (wifi_on, bt_on, dnd_on, caff_on, night_on, game_on) = {
         let st = state.borrow();
         (
             st.network.wifi_enabled,
@@ -345,9 +401,12 @@ fn build_control_center(
             st.config.control_center.caffeine_enabled,
             st.config.control_center.night_light_enabled,
             st.game_mode,
-            st.focus_mode,
         )
     };
+
+    // Row 1: Wi-Fi | Bluetooth | DND (3 symmetric equal tiles)
+    let row1 = GtkBox::new(Orientation::Horizontal, 8);
+    row1.set_homogeneous(true);
 
     let wifi_btn = Button::with_label(if wifi_on { "Wi-Fi: On" } else { "Wi-Fi: Off" });
     wifi_btn.add_css_class(if wifi_on { "aether-btn-accent" } else { "aether-btn" });
@@ -355,22 +414,22 @@ fn build_control_center(
         let st_c = Rc::clone(&state);
         wifi_btn.connect_clicked(move |b| {
             let next = !st_c.borrow().network.wifi_enabled;
-            set_wifi_enabled(next);
             st_c.borrow_mut().network.wifi_enabled = next;
             b.set_label(if next { "Wi-Fi: On" } else { "Wi-Fi: Off" });
+            spawn_bg(move || set_wifi_enabled(next));
             notify_ui_refresh(&st_c);
         });
     }
 
-    let bt_btn = Button::with_label(if bt_on { "Bluetooth: On" } else { "Bluetooth: Off" });
+    let bt_btn = Button::with_label(if bt_on { "BT: On" } else { "BT: Off" });
     bt_btn.add_css_class(if bt_on { "aether-btn-accent" } else { "aether-btn" });
     {
         let st_c = Rc::clone(&state);
         bt_btn.connect_clicked(move |b| {
             let next = !st_c.borrow().bluetooth.powered;
-            set_bluetooth_powered(next);
             st_c.borrow_mut().bluetooth.powered = next;
-            b.set_label(if next { "Bluetooth: On" } else { "Bluetooth: Off" });
+            b.set_label(if next { "BT: On" } else { "BT: Off" });
+            spawn_bg(move || set_bluetooth_powered(next));
             notify_ui_refresh(&st_c);
         });
     }
@@ -390,16 +449,16 @@ fn build_control_center(
             notify_ui_refresh(&st_c);
         });
     }
+    row1.append(&wifi_btn);
+    row1.append(&bt_btn);
+    row1.append(&dnd_btn);
+    inner.append(&row1);
 
-    quick_row.append(&wifi_btn);
-    quick_row.append(&bt_btn);
-    quick_row.append(&dnd_btn);
-    inner.append(&quick_row);
+    // Row 2: Night Light | Caffeine | Game Mode (3 symmetric equal tiles)
+    let row2 = GtkBox::new(Orientation::Horizontal, 8);
+    row2.set_homogeneous(true);
 
-    let mode_row = GtkBox::new(Orientation::Horizontal, 8);
-    mode_row.set_homogeneous(true);
-
-    let night_btn = Button::with_label(if night_on { "Night Light: On" } else { "Night Light" });
+    let night_btn = Button::with_label(if night_on { "Night: On" } else { "Night Light" });
     night_btn.add_css_class(if night_on { "aether-btn-accent" } else { "aether-btn" });
     {
         let st_c = Rc::clone(&state);
@@ -414,8 +473,8 @@ fn build_control_center(
                     st.config.control_center.night_light_temp,
                 )
             };
-            set_night_light(next, temp);
-            b.set_label(if next { "Night Light: On" } else { "Night Light" });
+            b.set_label(if next { "Night: On" } else { "Night Light" });
+            spawn_bg(move || set_night_light(next, temp));
         });
     }
 
@@ -440,114 +499,66 @@ fn build_control_center(
     {
         let st_c = Rc::clone(&state);
         game_btn.connect_clicked(move |b| {
-            let next = {
+            let (next, cfg, saved_copy) = {
                 let mut st = st_c.borrow_mut();
                 st.game_mode = !st.game_mode;
-                let cfg = st.config.clone();
-                let enabled = st.game_mode;
-                apply_game_mode(enabled, &cfg, &mut st.saved_visual);
                 st.sync_spectrum_lifecycle();
-                if enabled {
-                    set_power_profile("performance");
-                } else {
-                    set_power_profile(&cfg.power.power_profile);
-                }
-                enabled
+                (st.game_mode, st.config.clone(), st.saved_visual.clone())
             };
             b.set_label(if next { "Game: On" } else { "Game Mode" });
+            spawn_bg(move || {
+                let mut tmp = saved_copy;
+                apply_game_mode(next, &cfg, &mut tmp);
+                set_power_profile(if next { "performance" } else { &cfg.power.power_profile });
+            });
             notify_ui_refresh(&st_c);
         });
     }
+    row2.append(&night_btn);
+    row2.append(&caff_btn);
+    row2.append(&game_btn);
+    inner.append(&row2);
 
-    let focus_btn = Button::with_label(if focus_on { "Focus: On" } else { "Focus Mode" });
-    focus_btn.add_css_class(if focus_on { "aether-btn-accent" } else { "aether-btn" });
-    {
-        let st_c = Rc::clone(&state);
-        focus_btn.connect_clicked(move |b| {
-            let next = {
-                let mut st = st_c.borrow_mut();
-                st.focus_mode = !st.focus_mode;
-                if st.focus_mode && st.config.power.focus_mode_grayscale {
-                    let _ = apply_screen_shader("grayscale");
-                } else {
-                    let sh = st.config.shaders.active.clone();
-                    let _ = apply_screen_shader(&sh);
-                }
-                st.focus_mode
-            };
-            b.set_label(if next { "Focus: On" } else { "Focus Mode" });
-            notify_ui_refresh(&st_c);
-        });
-    }
-
-    mode_row.append(&night_btn);
-    mode_row.append(&caff_btn);
-    mode_row.append(&game_btn);
-    mode_row.append(&focus_btn);
-    inner.append(&mode_row);
-
-    // Brightness + Volume + Night Light Temp Sliders
+    // Display & Sound sliders (all system calls dispatched off-thread!)
     let sliders_card = make_section_card("Display & Sound", None);
     let cur_bright = state.borrow().telemetry.brightness_percent;
     let cur_vol = state.borrow().audio.output_volume;
     let cur_temp = f64::from(state.borrow().config.control_center.night_light_temp);
 
-    sliders_card.append(&make_slider_row(
-        "Brightness",
-        5.0,
-        100.0,
-        1.0,
-        cur_bright,
-        "%",
-        {
-            let st_s = Rc::clone(&state);
-            move |v| {
-                let actual = set_brightness_percent(v);
-                st_s.borrow_mut().telemetry.brightness_percent = actual;
+    sliders_card.append(&make_slider_row("Brightness", 5.0, 100.0, 1.0, cur_bright, "%", {
+        let st_s = Rc::clone(&state);
+        move |v| {
+            st_s.borrow_mut().telemetry.brightness_percent = v;
+            spawn_bg(move || {
+                let _ = set_brightness_percent(v);
+            });
+        }
+    }));
+    sliders_card.append(&make_slider_row("Output Volume", 0.0, 120.0, 1.0, cur_vol, "%", {
+        let st_s = Rc::clone(&state);
+        move |v| {
+            st_s.borrow_mut().audio.output_volume = v;
+            spawn_bg(move || set_output_volume(v));
+        }
+    }));
+    sliders_card.append(&make_slider_row("Night Light", 2400.0, 6500.0, 100.0, cur_temp, "K", {
+        let st_s = Rc::clone(&state);
+        move |v| {
+            let t = v.round() as i32;
+            let active = {
+                let mut st = st_s.borrow_mut();
+                st.config.control_center.night_light_temp = t;
+                let _ = st.config.save();
+                st.config.control_center.night_light_enabled
+            };
+            if active {
+                spawn_bg(move || set_night_light(true, t));
             }
-        },
-    ));
-    sliders_card.append(&make_slider_row(
-        "Output Volume",
-        0.0,
-        120.0,
-        1.0,
-        cur_vol,
-        "%",
-        {
-            let st_s = Rc::clone(&state);
-            move |v| {
-                set_output_volume(v);
-                st_s.borrow_mut().audio.output_volume = v;
-            }
-        },
-    ));
-    sliders_card.append(&make_slider_row(
-        "Night Light Temperature",
-        2400.0,
-        6500.0,
-        100.0,
-        cur_temp,
-        "K",
-        {
-            let st_s = Rc::clone(&state);
-            move |v| {
-                let t = v.round() as i32;
-                let active = {
-                    let mut st = st_s.borrow_mut();
-                    st.config.control_center.night_light_temp = t;
-                    let _ = st.config.save();
-                    st.config.control_center.night_light_enabled
-                };
-                if active {
-                    set_night_light(true, t);
-                }
-            }
-        },
-    ));
+        }
+    }));
     inner.append(&sliders_card);
 
-    // Power Profile + Screen Shader quick switcher
+    // Power Profile + Screen Shader
     let sys_card = make_section_card("Power & Screen Shader", None);
     let pp_row = GtkBox::new(Orientation::Horizontal, 6);
     pp_row.set_homogeneous(true);
@@ -562,10 +573,13 @@ fn build_control_center(
         let id_s = id.to_string();
         let st_p = Rc::clone(&state);
         b.connect_clicked(move |_| {
-            set_power_profile(&id_s);
-            let mut st = st_p.borrow_mut();
-            st.config.power.power_profile = id_s.clone();
-            let _ = st.config.save();
+            let target = id_s.clone();
+            {
+                let mut st = st_p.borrow_mut();
+                st.config.power.power_profile = target.clone();
+                let _ = st.config.save();
+            }
+            spawn_bg(move || set_power_profile(&target));
         });
         pp_row.append(&b);
     }
@@ -585,34 +599,43 @@ fn build_control_center(
         let id_s = id.to_string();
         let st_p = Rc::clone(&state);
         b.connect_clicked(move |_| {
-            let _ = apply_screen_shader(&id_s);
-            let mut st = st_p.borrow_mut();
-            st.config.shaders.active = id_s.clone();
-            let _ = st.config.save();
+            let target = id_s.clone();
+            {
+                let mut st = st_p.borrow_mut();
+                st.config.shaders.active = target.clone();
+                let _ = st.config.save();
+            }
+            spawn_bg(move || {
+                let _ = apply_screen_shader(&target);
+            });
         });
         sh_row.append(&b);
     }
     sys_card.append(&sh_row);
     inner.append(&sys_card);
 
-    // Inline Wi-Fi networks
+    // Cached Wi-Fi list (zero blocking on open!)
     let nets = state.borrow().network.networks.clone();
     if !nets.is_empty() {
-        let wifi_card = make_section_card("Nearby Wi-Fi", None);
+        let wifi_card = make_section_card("Wi-Fi Networks", None);
         for net in nets.iter().take(4) {
             let row = GtkBox::new(Orientation::Horizontal, 8);
             let lbl = Label::new(Some(&format!(
                 "{}  ({}%){}",
                 net.ssid,
                 net.signal,
-                if net.active { "  [Connected]" } else { "" }
+                if net.active { "  [Active]" } else { "" }
             )));
             lbl.set_halign(Align::Start);
             lbl.set_hexpand(true);
-            let b = Button::with_label(if net.active { "Active" } else { "Connect" });
+            lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
+            let b = Button::with_label(if net.active { "Connected" } else { "Connect" });
             b.add_css_class(if net.active { "aether-btn-accent" } else { "aether-btn" });
             let ssid = net.ssid.clone();
-            b.connect_clicked(move |_| connect_wifi(&ssid));
+            b.connect_clicked(move |_| {
+                let s = ssid.clone();
+                spawn_bg(move || connect_wifi(&s));
+            });
             row.append(&lbl);
             row.append(&b);
             wifi_card.append(&row);
@@ -620,20 +643,24 @@ fn build_control_center(
         inner.append(&wifi_card);
     }
 
-    // Inline Bluetooth devices
+    // Cached Bluetooth devices
     let bt_devs = state.borrow().bluetooth.devices.clone();
     if !bt_devs.is_empty() {
-        let bt_card = make_section_card("Bluetooth Devices", None);
+        let bt_card = make_section_card("Bluetooth", None);
         for dev in bt_devs.iter().take(4) {
             let row = GtkBox::new(Orientation::Horizontal, 8);
             let lbl = Label::new(Some(&dev.name));
             lbl.set_halign(Align::Start);
             lbl.set_hexpand(true);
+            lbl.set_ellipsize(gtk4::pango::EllipsizeMode::End);
             let b = Button::with_label(if dev.connected { "Disconnect" } else { "Connect" });
             b.add_css_class(if dev.connected { "aether-btn-accent" } else { "aether-btn" });
             let mac = dev.mac.clone();
             let conn = dev.connected;
-            b.connect_clicked(move |_| toggle_bluetooth_device(&mac, conn));
+            b.connect_clicked(move |_| {
+                let m = mac.clone();
+                spawn_bg(move || toggle_bluetooth_device(&m, conn));
+            });
             row.append(&lbl);
             row.append(&b);
             bt_card.append(&row);
@@ -641,21 +668,23 @@ fn build_control_center(
         inner.append(&bt_card);
     }
 
-    // Quick Actions + Settings button
     let actions_row = GtkBox::new(Orientation::Horizontal, 8);
+    actions_row.set_homogeneous(true);
     for qa in state.borrow().config.control_center.custom_actions.clone() {
         let b = Button::with_label(&qa.label);
         b.add_css_class("aether-btn");
-        b.set_hexpand(true);
         let cmd = qa.command.clone();
         let close_c = Rc::clone(&close_cb);
         b.connect_clicked(move |_| {
             close_c();
-            let _ = exec_cmd(&cmd);
+            let c = cmd.clone();
+            spawn_bg(move || {
+                let _ = exec_cmd(&c);
+            });
         });
         actions_row.append(&b);
     }
-    let open_btn = Button::with_label("All Settings");
+    let open_btn = Button::with_label("Settings");
     open_btn.add_css_class("aether-btn-accent");
     {
         let close_c = Rc::clone(&close_cb);
@@ -731,7 +760,7 @@ fn build_notifications(root: &GtkBox, state: SharedState) {
     root.append(&head);
 
     let scroller = ScrolledWindow::new();
-    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_vexpand(true);
     let list = GtkBox::new(Orientation::Vertical, 8);
     let items = state.borrow().notifications.clone();
@@ -758,12 +787,12 @@ fn build_notifications(root: &GtkBox, state: SharedState) {
 
 fn build_audio_mixer(root: &GtkBox, state: SharedState) {
     let scroller = ScrolledWindow::new();
-    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_vexpand(true);
     let inner = GtkBox::new(Orientation::Vertical, 10);
 
     let st = state.borrow();
-    let master_card = make_section_card("PipeWire Master & Balance", None);
+    let master_card = make_section_card("PipeWire Master & EQ", None);
     let vol = st.audio.output_volume;
     let bal = st.config.audio.balance;
     let mono = st.config.audio.mono;
@@ -776,8 +805,8 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
     master_card.append(&make_slider_row("Master Output", 0.0, 120.0, 1.0, vol, "%", {
         let st_c = Rc::clone(&state);
         move |v| {
-            set_output_volume(v);
             st_c.borrow_mut().audio.output_volume = v;
+            spawn_bg(move || set_output_volume(v));
         }
     }));
 
@@ -790,11 +819,11 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
                 let _ = st.config.save();
                 (st.audio.output_volume, st.config.audio.mono)
             };
-            set_balance_and_mono(cur_v, v, cur_m);
+            spawn_bg(move || set_balance_and_mono(cur_v, v, cur_m));
         }
     }));
 
-    let eq_row = GtkBox::new(Orientation::Horizontal, 6);
+    let eq_row = GtkBox::new(Orientation::Horizontal, 4);
     eq_row.set_homogeneous(true);
     for preset in ["flat", "bass", "vocal", "clarity", "studio", "night"] {
         let b = Button::with_label(preset);
@@ -802,10 +831,13 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
         let p_s = preset.to_string();
         let st_c = Rc::clone(&state);
         b.connect_clicked(move |_| {
-            apply_eq_preset(&p_s);
-            let mut st = st_c.borrow_mut();
-            st.config.audio.eq_preset = p_s.clone();
-            let _ = st.config.save();
+            let p_bg = p_s.clone();
+            {
+                let mut st = st_c.borrow_mut();
+                st.config.audio.eq_preset = p_s.clone();
+                let _ = st.config.save();
+            }
+            spawn_bg(move || apply_eq_preset(&p_bg));
         });
         eq_row.append(&b);
     }
@@ -822,8 +854,8 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
                 let _ = st.config.save();
                 (st.audio.output_volume, st.config.audio.balance, st.config.audio.mono)
             };
-            set_balance_and_mono(cur_v, cur_b, next_m);
             b.set_label(if next_m { "Mono: On" } else { "Mono: Off" });
+            spawn_bg(move || set_balance_and_mono(cur_v, cur_b, next_m));
         });
     }
     master_card.append(&mono_btn);
@@ -840,7 +872,10 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
                 2.0,
                 f64::from(s.volume_percent),
                 "%",
-                move |v| set_app_volume(idx, v.round() as u32),
+                move |v| {
+                    let pct = v.round() as u32;
+                    spawn_bg(move || set_app_volume(idx, pct));
+                },
             ));
         }
         inner.append(&app_card);
@@ -852,7 +887,10 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
             let b = Button::with_label(&s.description);
             b.add_css_class(if s.is_default { "aether-btn-accent" } else { "aether-btn" });
             let name = s.name.clone();
-            b.connect_clicked(move |_| set_default_sink(&name));
+            b.connect_clicked(move |_| {
+                let n = name.clone();
+                spawn_bg(move || set_default_sink(&n));
+            });
             dev_card.append(&b);
         }
         inner.append(&dev_card);
@@ -864,7 +902,10 @@ fn build_audio_mixer(root: &GtkBox, state: SharedState) {
             let b = Button::with_label(&s.description);
             b.add_css_class(if s.is_default { "aether-btn-accent" } else { "aether-btn" });
             let name = s.name.clone();
-            b.connect_clicked(move |_| set_default_source(&name));
+            b.connect_clicked(move |_| {
+                let n = name.clone();
+                spawn_bg(move || set_default_source(&n));
+            });
             src_card.append(&b);
         }
         inner.append(&src_card);
@@ -887,28 +928,30 @@ fn build_clipboard(root: &GtkBox, close_cb: Rc<dyn Fn()>) {
     root.append(&head);
 
     let scroller = ScrolledWindow::new();
-    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_vexpand(true);
     let list = GtkBox::new(Orientation::Vertical, 6);
     scroller.set_child(Some(&list));
     root.append(&scroller);
 
-    let populate: Rc<dyn Fn(String)> = {
+    let cached_entries = Rc::new(RefCell::new(list_clipboard(40)));
+    let render: Rc<dyn Fn(String)> = {
         let list_c = list.clone();
         let close_c = Rc::clone(&close_cb);
+        let cache_c = Rc::clone(&cached_entries);
         Rc::new(move |query: String| {
             while let Some(ch) = list_c.first_child() {
                 list_c.remove(&ch);
             }
             let q = query.to_ascii_lowercase();
-            let entries = list_clipboard(40);
+            let entries = cache_c.borrow();
             if entries.is_empty() {
                 let lbl = Label::new(Some("Clipboard history is empty."));
                 lbl.add_css_class("aether-muted");
                 list_c.append(&lbl);
                 return;
             }
-            for item in entries {
+            for item in entries.iter() {
                 if !q.is_empty() && !item.preview.to_ascii_lowercase().contains(&q) {
                     continue;
                 }
@@ -932,7 +975,8 @@ fn build_clipboard(root: &GtkBox, close_cb: Rc<dyn Fn()>) {
                 let raw_copy = item.raw_line.clone();
                 let close_click = Rc::clone(&close_c);
                 btn.connect_clicked(move |_| {
-                    copy_clip_entry(&raw_copy);
+                    let r = raw_copy.clone();
+                    spawn_bg(move || copy_clip_entry(&r));
                     close_click();
                 });
 
@@ -942,7 +986,8 @@ fn build_clipboard(root: &GtkBox, close_cb: Rc<dyn Fn()>) {
                 let row_del = row.clone();
                 let list_del = list_c.clone();
                 del.connect_clicked(move |_| {
-                    delete_clip_entry(&raw_del);
+                    let r = raw_del.clone();
+                    spawn_bg(move || delete_clip_entry(&r));
                     list_del.remove(&row_del);
                 });
 
@@ -953,16 +998,18 @@ fn build_clipboard(root: &GtkBox, close_cb: Rc<dyn Fn()>) {
         })
     };
 
-    populate(String::new());
+    render(String::new());
     {
-        let pop = Rc::clone(&populate);
-        search.connect_changed(move |e| pop(e.text().to_string()));
+        let ren = Rc::clone(&render);
+        search.connect_changed(move |e| ren(e.text().to_string()));
     }
     {
-        let pop = Rc::clone(&populate);
+        let ren = Rc::clone(&render);
+        let cache_cl = Rc::clone(&cached_entries);
         clear_btn.connect_clicked(move |_| {
-            clear_clipboard();
-            pop(String::new());
+            cache_cl.borrow_mut().clear();
+            spawn_bg(clear_clipboard);
+            ren(String::new());
         });
     }
 }
@@ -981,7 +1028,7 @@ fn build_process_monitor(root: &GtkBox) {
     root.append(&head);
 
     let scroller = ScrolledWindow::new();
-    scroller.set_policy(gtk4::PolicyType::Never, gtk4::PolicyType::Automatic);
+    scroller.set_policy(PolicyType::Never, PolicyType::Automatic);
     scroller.set_vexpand(true);
     let list = GtkBox::new(Orientation::Vertical, 6);
     scroller.set_child(Some(&list));
@@ -1134,7 +1181,6 @@ fn build_island_deck(
     top_row.append(&spec);
     root.append(&top_row);
 
-    // Scrubbable seek progress bar
     let pct = (pos_us as f64 / len_us as f64 * 100.0).clamp(0.0, 100.0);
     let seek_scale = gtk4::Scale::with_range(Orientation::Horizontal, 0.0, 100.0, 1.0);
     seek_scale.set_draw_value(false);
@@ -1142,21 +1188,26 @@ fn build_island_deck(
     seek_scale.connect_value_changed(move |s| {
         if len_us > 1_000_000 {
             let sec = (s.value() / 100.0) * (len_us as f64 / 1_000_000.0);
-            let _ = std::process::Command::new("playerctl")
-                .args(["position", &format!("{sec:.1}")])
-                .spawn();
+            spawn_bg(move || {
+                let _ = std::process::Command::new("playerctl")
+                    .args(["position", &format!("{sec:.1}")])
+                    .status();
+            });
         }
     });
     root.append(&seek_scale);
 
-    // Controls: Media + Pomodoro + Recording
     let row = GtkBox::new(Orientation::Horizontal, 6);
+    row.set_homogeneous(true);
     for (lbl, cmd) in [("Prev", "previous"), ("Play/Pause", "play-pause"), ("Next", "next")] {
         let b = Button::with_label(lbl);
         b.add_css_class("aether-btn");
         let cmd_s = cmd.to_string();
         b.connect_clicked(move |_| {
-            let _ = std::process::Command::new("playerctl").arg(&cmd_s).spawn();
+            let c = cmd_s.clone();
+            spawn_bg(move || {
+                let _ = std::process::Command::new("playerctl").arg(&c).status();
+            });
         });
         row.append(&b);
     }
@@ -1186,46 +1237,15 @@ fn build_island_deck(
     {
         let st_r = Rc::clone(&state);
         rec_btn.connect_clicked(move |b| {
-            if let Ok(active) = toggle_recording(false) {
-                st_r.borrow_mut().recording = active;
-                b.set_label(if active { "Stop Rec" } else { "Record" });
-                notify_ui_refresh(&st_r);
-            }
+            let next = !st_r.borrow().recording;
+            st_r.borrow_mut().recording = next;
+            b.set_label(if next { "Stop Rec" } else { "Record" });
+            spawn_bg(|| {
+                let _ = toggle_recording(false);
+            });
+            notify_ui_refresh(&st_r);
         });
     }
     row.append(&rec_btn);
     root.append(&row);
-}
-
-fn build_workspace_peek(
-    root: &GtkBox,
-    state: SharedState,
-    ws_id: i32,
-    close_cb: Rc<dyn Fn()>,
-) {
-    let title = Label::new(Some(&format!("Workspace {ws_id}")));
-    title.add_css_class("aether-title");
-    title.set_halign(Align::Start);
-    root.append(&title);
-
-    let wins = state
-        .borrow()
-        .hypr
-        .workspaces
-        .iter()
-        .find(|w| w.id == ws_id)
-        .map(|w| w.windows.clone())
-        .unwrap_or_default();
-
-    for w in wins {
-        let btn = Button::with_label(&format!("{} — {}", w.class, w.title));
-        btn.add_css_class("aether-btn");
-        let addr = w.address.clone();
-        let close_c = Rc::clone(&close_cb);
-        btn.connect_clicked(move |_| {
-            let _ = focus_window(&addr);
-            close_c();
-        });
-        root.append(&btn);
-    }
 }

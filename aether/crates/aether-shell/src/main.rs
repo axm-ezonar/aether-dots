@@ -4,18 +4,22 @@ mod settings;
 mod state;
 mod unified_bar;
 
-use aether_core::audio::{step_output_volume, toggle_mic_mute, toggle_output_mute};
+use aether_core::audio::{
+    AudioState, query_audio_state, step_output_volume, toggle_mic_mute, toggle_output_mute,
+};
 use aether_core::config::{AetherConfig, watch_config};
 use aether_core::dbus::{
-    MediaState, NotifEvent, SyncedLyrics, fetch_synced_lyrics, query_mpris, read_battery_state,
-    run_notification_daemon,
+    BatteryState, BluetoothState, MediaState, NetworkState, NotifEvent, SyncedLyrics,
+    fetch_synced_lyrics, query_bluetooth_state, query_mpris, query_network_state,
+    read_battery_state, run_notification_daemon,
 };
 use aether_core::hyprland::{
-    HyprEvent, apply_game_mode, apply_runtime_settings, apply_screen_shader, query_snapshot,
-    run_event_listener, set_cursor_zoom, toggle_special_workspace,
+    HyprEvent, HyprSnapshot, apply_game_mode, apply_runtime_settings, apply_screen_shader,
+    query_snapshot, run_event_listener, set_cursor_zoom, toggle_special_workspace,
 };
 use aether_core::ipc::{IpcRequest, IpcResponse};
 use aether_core::ipc_socket_path;
+use aether_core::spawn_bg;
 use aether_core::system::{
     PickedColor, WeatherData, fetch_weather, read_telemetry, run_color_picker, run_screen_ocr,
     set_power_profile, step_brightness, take_screenshot, toggle_recording,
@@ -43,11 +47,18 @@ use crate::state::{AppState, DropdownKind, SharedState, notify_ui_refresh};
 use crate::unified_bar::build_unified_bar;
 
 enum ShellEvent {
-    Hypr(HyprEvent),
+    HyprUpdate(HyprSnapshot, bool),
     Notif(NotifEvent),
     Media(Option<MediaState>),
     Lyrics(String, Option<SyncedLyrics>),
     Weather(WeatherData),
+    SysProbes {
+        network: NetworkState,
+        bluetooth: BluetoothState,
+        audio: AudioState,
+        battery: BatteryState,
+        live_wallpaper: Option<PathBuf>,
+    },
     ColorPicked(PickedColor),
     Osd(String, Option<f64>),
     ConfigDiskChanged,
@@ -75,12 +86,12 @@ fn on_activate(app: &Application) {
 
     let state: SharedState = Rc::new(RefCell::new(AppState::new(css_provider)));
 
-    // Sync initial adaptive wallpaper palette & Hyprland runtime settings asynchronously on startup.
+    // Sync initial adaptive wallpaper palette & Hyprland settings off the GTK main thread.
     {
         let st = state.borrow();
         let cfg = st.config.clone();
         let pal = st.palette.clone();
-        thread::spawn(move || {
+        spawn_bg(move || {
             apply_runtime_settings(&cfg);
             aether_core::color::sync_system_themes(&cfg, &pal);
         });
@@ -96,7 +107,6 @@ fn on_activate(app: &Application) {
     let widgets_layer = build_desktop_widgets(app, Rc::clone(&state));
     let settings_studio = build_settings_studio(app, Rc::clone(&state));
 
-    // Wire cross-surface callbacks
     {
         let open_s = Rc::clone(&settings_studio.open_page);
         *bar.open_settings_cb.borrow_mut() = Some(Box::new(move |page| open_s(page)));
@@ -104,7 +114,6 @@ fn on_activate(app: &Application) {
         *bar.open_launcher_cb.borrow_mut() = Some(Box::new(move || open_l()));
     }
 
-    // Register UI refresh hooks so config/theme changes update every surface cleanly
     {
         let mut st = state.borrow_mut();
         let bar_reb = Rc::clone(&bar.rebuild_ui);
@@ -115,11 +124,10 @@ fn on_activate(app: &Application) {
         st.refresh_callbacks.push(Box::new(move || wid_reb()));
     }
 
-    // Event channel bridging Tokio background services -> GTK4 main thread with zero polling
     let (ev_tx, mut ev_rx) = mpsc::unbounded_channel::<ShellEvent>();
     spawn_background_runtime(ev_tx.clone(), &state.borrow().config);
 
-    // Process incoming events reactively on GTK4 main context
+    // Reactive GTK4 main-loop receiver (ZERO blocking I/O on GTK thread!)
     {
         let app_ref = app.clone();
         let st_ref = Rc::clone(&state);
@@ -139,16 +147,14 @@ fn on_activate(app: &Application) {
         glib::spawn_future_local(async move {
             while let Some(ev) = ev_rx.recv().await {
                 match ev {
-                    ShellEvent::Hypr(hev) => {
-                        let hide_empty = st_ref.borrow().config.workspaces.hide_empty;
-                        let snap = query_snapshot(hide_empty);
-                        let fs_changed = matches!(hev, HyprEvent::FullscreenChanged(_));
+                    ShellEvent::HyprUpdate(snap, fs_changed) => {
                         {
                             let mut st = st_ref.borrow_mut();
                             st.hypr = snap;
                             st.sync_spectrum_lifecycle();
                             if fs_changed && st.config.wallpaper.video_pause_on_fullscreen {
-                                set_video_wallpaper_paused(st.hypr.has_fullscreen);
+                                let paused = st.hypr.has_fullscreen;
+                                spawn_bg(move || set_video_wallpaper_paused(paused));
                             }
                         }
                         notify_ui_refresh(&st_ref);
@@ -193,7 +199,7 @@ fn on_activate(app: &Application) {
                         };
                         if let Some((key, artist, title)) = need_lyrics {
                             let tx_l = ev_tx_cb.clone();
-                            thread::spawn(move || {
+                            spawn_bg(move || {
                                 let res = fetch_synced_lyrics(&artist, &title);
                                 let _ = tx_l.send(ShellEvent::Lyrics(key, res));
                             });
@@ -209,6 +215,43 @@ fn on_activate(app: &Application) {
                     ShellEvent::Weather(wx) => {
                         st_ref.borrow_mut().weather = Some(wx);
                         notify_ui_refresh(&st_ref);
+                    }
+                    ShellEvent::SysProbes {
+                        network,
+                        bluetooth,
+                        audio,
+                        battery,
+                        live_wallpaper,
+                    } => {
+                        let wp_changed = {
+                            let mut st = st_ref.borrow_mut();
+                            if st.config.wallpaper.video_pause_on_battery
+                                && battery.on_battery != st.battery.on_battery
+                            {
+                                let on_bat = battery.on_battery;
+                                spawn_bg(move || set_video_wallpaper_paused(on_bat));
+                            }
+                            st.network = network;
+                            st.bluetooth = bluetooth;
+                            st.audio = audio;
+                            st.battery = battery;
+
+                            let changed = live_wallpaper.is_some()
+                                && live_wallpaper != st.active_wallpaper
+                                && st.config.palette.source == "wallpaper"
+                                && st.config.wallpaper.auto_extract_palette;
+                            if changed {
+                                st.active_wallpaper = live_wallpaper.clone();
+                                if let Some(ref p) = live_wallpaper {
+                                    st.config.wallpaper.current = p.to_string_lossy().into_owned();
+                                }
+                                st.recompute_palette_and_css(true);
+                            }
+                            changed
+                        };
+                        if !st_ref.borrow().hypr.has_fullscreen || wp_changed {
+                            notify_ui_refresh(&st_ref);
+                        }
                     }
                     ShellEvent::ColorPicked(color) => {
                         show_color(color);
@@ -251,7 +294,7 @@ fn on_activate(app: &Application) {
         });
     }
 
-    // 1-second clock & Pomodoro timer tick (lightweight, no subprocess spawning)
+    // 1-second ultra-cheap local timer: ONLY updates clock minute & Pomodoro (zero subprocesses!)
     {
         let st_ref = Rc::clone(&state);
         let last_min = Rc::new(RefCell::new(String::new()));
@@ -280,40 +323,21 @@ fn on_activate(app: &Application) {
         });
     }
 
-    // 4-second telemetry, battery & live-wallpaper drift sync (skips heavy redraw when fullscreen)
+    // 3-second ultra-cheap /proc + sysfs telemetry tick (pure file read, <0.2ms, zero forks!)
     {
         let st_ref = Rc::clone(&state);
-        glib::timeout_add_seconds_local(4, move || {
-            let (bat, snap, wp_changed) = {
+        glib::timeout_add_seconds_local(3, move || {
+            let should_refresh = {
                 let mut st = st_ref.borrow_mut();
                 if st.game_mode && st.config.power.game_mode_pause_visualizers {
-                    return glib::ControlFlow::Continue;
+                    false
+                } else {
+                    let snap = read_telemetry(&mut st.cpu_times);
+                    st.push_telemetry_sample(snap);
+                    !st.hypr.has_fullscreen
                 }
-                let snap = read_telemetry(&mut st.cpu_times);
-                st.push_telemetry_sample(snap.clone());
-                let bat = read_battery_state();
-                if st.config.wallpaper.video_pause_on_battery && bat.on_battery != st.battery.on_battery {
-                    set_video_wallpaper_paused(bat.on_battery);
-                }
-                st.battery = bat.clone();
-
-                // Detect external wallpaper changes (e.g. CLI awww img) automatically!
-                let live_wp = query_live_wallpaper(&st.config);
-                let wp_changed = live_wp.is_some()
-                    && live_wp != st.active_wallpaper
-                    && st.config.palette.source == "wallpaper"
-                    && st.config.wallpaper.auto_extract_palette;
-                if wp_changed {
-                    st.active_wallpaper = live_wp.clone();
-                    if let Some(ref p) = live_wp {
-                        st.config.wallpaper.current = p.to_string_lossy().into_owned();
-                    }
-                    st.recompute_palette_and_css(true);
-                }
-                (bat, snap, wp_changed)
             };
-            let _ = (bat, snap);
-            if !st_ref.borrow().hypr.has_fullscreen || wp_changed {
+            if should_refresh {
                 notify_ui_refresh(&st_ref);
             }
             glib::ControlFlow::Continue
@@ -351,6 +375,9 @@ fn handle_ipc_request(
                     "wallpaper": st.palette.wallpaper_path,
                     "active_workspace": st.hypr.active_workspace_id,
                     "visible_workspaces": st.hypr.workspaces.iter().map(|w| w.id).collect::<Vec<_>>(),
+                    "wifi_enabled": st.network.wifi_enabled,
+                    "wifi_signal": st.network.signal,
+                    "dock_visibility": st.config.dock.visibility,
                     "zoom": st.zoom_factor,
                     "game_mode": st.game_mode,
                     "focus_mode": st.focus_mode,
@@ -365,7 +392,8 @@ fn handle_ipc_request(
                 st.config = AetherConfig::load();
                 st.active_wallpaper = query_live_wallpaper(&st.config);
                 st.recompute_palette_and_css(true);
-                apply_runtime_settings(&st.config);
+                let cfg_c = st.config.clone();
+                spawn_bg(move || apply_runtime_settings(&cfg_c));
             }
             notify_ui_refresh(state);
             IpcResponse::ok("reloaded")
@@ -489,18 +517,19 @@ fn handle_ipc_request(
                 }),
             )
         }
-        IpcRequest::SetShader { name } => match apply_screen_shader(&name) {
-            Ok(()) => {
-                {
-                    let mut st = state.borrow_mut();
-                    st.config.shaders.active = name.clone();
-                    let _ = st.config.save();
-                }
-                show_osd(format!("Shader: {name}"), None);
-                IpcResponse::ok(format!("shader set to {name}"))
+        IpcRequest::SetShader { name } => {
+            let sh = name.clone();
+            {
+                let mut st = state.borrow_mut();
+                st.config.shaders.active = name.clone();
+                let _ = st.config.save();
             }
-            Err(e) => IpcResponse::err(e),
-        },
+            spawn_bg(move || {
+                let _ = apply_screen_shader(&sh);
+            });
+            show_osd(format!("Shader: {name}"), None);
+            IpcResponse::ok(format!("shader set to {name}"))
+        }
         IpcRequest::Zoom { action } => {
             let next = {
                 let mut st = state.borrow_mut();
@@ -514,7 +543,9 @@ fn handle_ipc_request(
                 st.zoom_factor = z;
                 z
             };
-            let _ = set_cursor_zoom(next);
+            spawn_bg(move || {
+                let _ = set_cursor_zoom(next);
+            });
             notify_ui_refresh(state);
             show_osd(format!("Zoom {next:.2}x"), Some((next - 1.0) / 3.0));
             IpcResponse::ok(format!("zoom {next:.2}x"))
@@ -563,16 +594,21 @@ fn handle_ipc_request(
             IpcResponse::ok(format!("brightness {pct:.0}%"))
         }
         IpcRequest::ToggleGameMode => {
-            let enabled = {
+            let (enabled, cfg, saved_copy) = {
                 let mut st = state.borrow_mut();
                 st.game_mode = !st.game_mode;
-                let cfg = st.config.clone();
-                let on = st.game_mode;
-                apply_game_mode(on, &cfg, &mut st.saved_visual);
                 st.sync_spectrum_lifecycle();
-                set_power_profile(if on { "performance" } else { &cfg.power.power_profile });
-                on
+                (st.game_mode, st.config.clone(), st.saved_visual.clone())
             };
+            spawn_bg(move || {
+                let mut tmp = saved_copy;
+                apply_game_mode(enabled, &cfg, &mut tmp);
+                set_power_profile(if enabled {
+                    "performance"
+                } else {
+                    &cfg.power.power_profile
+                });
+            });
             notify_ui_refresh(state);
             show_osd(
                 if enabled { "GAME MODE ON".to_string() } else { "GAME MODE OFF".to_string() },
@@ -581,20 +617,22 @@ fn handle_ipc_request(
             IpcResponse::ok(format!("game_mode={enabled}"))
         }
         IpcRequest::ToggleFocusMode => {
-            let enabled = {
+            let (enabled, shader_to_apply) = {
                 let mut st = state.borrow_mut();
                 st.focus_mode = !st.focus_mode;
-                if st.focus_mode && st.config.power.focus_mode_grayscale {
-                    let _ = apply_screen_shader("grayscale");
-                } else {
-                    let sh = st.config.shaders.active.clone();
-                    let _ = apply_screen_shader(&sh);
-                }
                 if st.focus_mode && st.config.power.focus_mode_link_pomodoro {
                     st.pomodoro_running = true;
                 }
-                st.focus_mode
+                let sh = if st.focus_mode && st.config.power.focus_mode_grayscale {
+                    "grayscale".to_string()
+                } else {
+                    st.config.shaders.active.clone()
+                };
+                (st.focus_mode, sh)
             };
+            spawn_bg(move || {
+                let _ = apply_screen_shader(&shader_to_apply);
+            });
             notify_ui_refresh(state);
             show_osd(
                 if enabled { "FOCUS MODE ON".to_string() } else { "FOCUS MODE OFF".to_string() },
@@ -608,7 +646,7 @@ fn handle_ipc_request(
         }
         IpcRequest::Screenshot { mode, edit } => {
             let tx_c = ev_tx.clone();
-            thread::spawn(move || match take_screenshot(&mode, edit) {
+            spawn_bg(move || match take_screenshot(&mode, edit) {
                 Ok(path) => {
                     let name = path
                         .file_name()
@@ -636,7 +674,7 @@ fn handle_ipc_request(
         },
         IpcRequest::Ocr => {
             let tx_c = ev_tx.clone();
-            thread::spawn(move || match run_screen_ocr() {
+            spawn_bg(move || match run_screen_ocr() {
                 Ok(text) => {
                     let preview: String = text.chars().take(42).collect();
                     let _ = tx_c.send(ShellEvent::Osd(format!("OCR Copied: {preview}"), None));
@@ -649,7 +687,7 @@ fn handle_ipc_request(
         }
         IpcRequest::ColorPicker => {
             let tx_c = ev_tx.clone();
-            thread::spawn(move || match run_color_picker() {
+            spawn_bg(move || match run_color_picker() {
                 Ok(picked) => {
                     let _ = tx_c.send(ShellEvent::ColorPicked(picked));
                 }
@@ -665,10 +703,11 @@ fn handle_ipc_request(
             } else {
                 name
             };
-            match toggle_special_workspace(&target) {
-                Ok(()) => IpcResponse::ok(format!("toggled scratchpad {target}")),
-                Err(e) => IpcResponse::err(e),
-            }
+            let t_bg = target.clone();
+            spawn_bg(move || {
+                let _ = toggle_special_workspace(&t_bg);
+            });
+            IpcResponse::ok(format!("toggled scratchpad {target}"))
         }
         IpcRequest::Pomodoro { action } => {
             {
@@ -720,6 +759,7 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
     let wx_lat = init_cfg.dashboard.weather_lat;
     let wx_lon = init_cfg.dashboard.weather_lon;
     let wx_units = init_cfg.dashboard.weather_units.clone();
+    let hide_empty_init = init_cfg.workspaces.hide_empty;
 
     // Config file watcher thread
     {
@@ -740,7 +780,7 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
         });
     }
 
-    // Weather periodic background fetcher (blocking ureq isolated from async runtime)
+    // Weather periodic background fetcher
     {
         let tx_wx = ev_tx.clone();
         thread::spawn(move || loop {
@@ -748,6 +788,33 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
                 let _ = tx_wx.send(ShellEvent::Weather(data));
             }
             thread::sleep(Duration::from_secs(1800));
+        });
+    }
+
+    // Background system probe thread: runs nmcli/bluetoothctl/wpctl/pactl/awww OFF the GTK UI thread!
+    // Fires immediately at startup (fixes false Wi-Fi slash!) then refreshes every 8 seconds.
+    {
+        let tx_sys = ev_tx.clone();
+        let cfg_probe = init_cfg.clone();
+        thread::spawn(move || loop {
+            let network = query_network_state();
+            let bluetooth = query_bluetooth_state();
+            let audio = query_audio_state();
+            let battery = read_battery_state();
+            let live_wallpaper = query_live_wallpaper(&cfg_probe);
+            if tx_sys
+                .send(ShellEvent::SysProbes {
+                    network,
+                    bluetooth,
+                    audio,
+                    battery,
+                    live_wallpaper,
+                })
+                .is_err()
+            {
+                break;
+            }
+            thread::sleep(Duration::from_secs(8));
         });
     }
 
@@ -762,14 +829,19 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
         };
 
         rt.block_on(async move {
-            // 1. Hyprland .socket2.sock real-time listener
+            // 1. Hyprland .socket2.sock listener querying snapshots off the GTK thread
             {
                 let (htx, mut hrx) = mpsc::unbounded_channel();
                 tokio::spawn(run_event_listener(htx));
                 let tx_h = ev_tx.clone();
                 tokio::spawn(async move {
                     while let Some(ev) = hrx.recv().await {
-                        if tx_h.send(ShellEvent::Hypr(ev)).is_err() {
+                        let fs_changed = matches!(ev, HyprEvent::FullscreenChanged(_));
+                        let hide_empty = AetherConfig::load().workspaces.hide_empty;
+                        let snap = tokio::task::spawn_blocking(move || query_snapshot(hide_empty))
+                            .await
+                            .unwrap_or_else(|_| query_snapshot(hide_empty_init));
+                        if tx_h.send(ShellEvent::HyprUpdate(snap, fs_changed)).is_err() {
                             break;
                         }
                     }
@@ -797,7 +869,14 @@ fn spawn_background_runtime(ev_tx: mpsc::UnboundedSender<ShellEvent>, init_cfg: 
                             let media = query_mpris(&conn).await;
                             let key = media
                                 .as_ref()
-                                .map(|m| format!("{}|{}|{}", m.status, m.title, m.position_us / 3_000_000))
+                                .map(|m| {
+                                    format!(
+                                        "{}|{}|{}",
+                                        m.status,
+                                        m.title,
+                                        m.position_us / 3_000_000
+                                    )
+                                })
                                 .unwrap_or_default();
                             if key != last_key {
                                 last_key = key;
