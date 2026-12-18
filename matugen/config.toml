@@ -1,0 +1,34 @@
+[config]
+reload_apps = false
+
+[templates.aether_palette]
+input_path = "~/.config/matugen/templates/palette.json"
+output_path = "~/.config/quickshell/aether/palette.json"
+
+[templates.hypr_conf]
+input_path = "~/.config/matugen/templates/hypr-colors.conf"
+output_path = "~/.config/hypr/conf.d/colors.conf"
+
+[templates.hypr_lua]
+input_path = "~/.config/matugen/templates/hypr-colors.lua"
+output_path = "~/.config/hypr/lua.d/colors.lua"
+
+[templates.kitty]
+input_path = "~/.config/matugen/templates/kitty.conf"
+output_path = "~/.config/kitty/theme.conf"
+
+[templates.fish]
+input_path = "~/.config/matugen/templates/fish.fish"
+output_path = "~/.config/fish/theme.fish"
+
+[templates.btop]
+input_path = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/aether.theme"
+
+[templates.gtk3]
+input_path = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-3.0/aether.css"
+
+[templates.gtk4]
+input_path = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-4.0/aether.css"
