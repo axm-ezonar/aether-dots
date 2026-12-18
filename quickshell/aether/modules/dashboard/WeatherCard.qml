@@ -23,7 +23,7 @@ Surface {
                 name: SystemService.weather.icon || "partly_cloudy_day"
                 size: 32
                 filled: true
-                color: Palette.accent
+                color: Colors.accent
             }
 
             ColumnLayout {
@@ -33,7 +33,7 @@ Surface {
                     text: (SystemService.weather.ok ? (SystemService.weather.temp + "°C") : "--°") + "  " + (SystemService.weather.description || "")
                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.DemiBold
                     font.features: Tokens.tabularFeatures
-                    color: Palette.fgPrimary; elide: Text.ElideRight; Layout.fillWidth: true
+                    color: Colors.fgPrimary; elide: Text.ElideRight; Layout.fillWidth: true
                 }
                 Text {
                     text: (SystemService.weather.city || "Local")
@@ -42,7 +42,7 @@ Surface {
                         + "% · Wind " + (SystemService.weather.wind || 0) + " km/h"
                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
                     font.features: Tokens.tabularFeatures
-                    color: Palette.fgMuted; elide: Text.ElideRight; Layout.fillWidth: true
+                    color: Colors.fgMuted; elide: Text.ElideRight; Layout.fillWidth: true
                 }
             }
 
@@ -67,13 +67,13 @@ Surface {
                     ColumnLayout {
                         anchors.centerIn: parent
                         spacing: Tokens.s1
-                        Text { Layout.alignment: Qt.AlignHCenter; text: modelData.day; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; font.weight: Font.Medium; color: Palette.fgMuted }
-                        Icon { Layout.alignment: Qt.AlignHCenter; name: modelData.icon || "sunny"; size: Tokens.iconLg; color: Palette.secondary }
+                        Text { Layout.alignment: Qt.AlignHCenter; text: modelData.day; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; font.weight: Font.Medium; color: Colors.fgMuted }
+                        Icon { Layout.alignment: Qt.AlignHCenter; name: modelData.icon || "sunny"; size: Tokens.iconLg; color: Colors.secondary }
                         Text {
                             Layout.alignment: Qt.AlignHCenter
                             text: modelData.max + "° / " + modelData.min + "°"
                             font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                            font.features: Tokens.tabularFeatures; color: Palette.fgPrimary
+                            font.features: Tokens.tabularFeatures; color: Colors.fgPrimary
                         }
                     }
                 }

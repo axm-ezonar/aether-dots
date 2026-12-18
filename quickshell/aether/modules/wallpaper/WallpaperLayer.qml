@@ -12,7 +12,7 @@ PanelWindow {
     WlrLayershell.namespace: "aether-wallpaper"
     WlrLayershell.layer: WlrLayer.Background
     exclusionMode: ExclusionMode.Ignore
-    color: Palette.bg
+    color: Colors.bg
 
     anchors { top: true; bottom: true; left: true; right: true }
 
@@ -143,6 +143,6 @@ PanelWindow {
     Rectangle {
         anchors.fill: parent
         visible: ShellState.focusMode
-        color: Palette.alpha(Palette.bg, 0.72)
+        color: Colors.alpha(Colors.bg, 0.72)
     }
 }

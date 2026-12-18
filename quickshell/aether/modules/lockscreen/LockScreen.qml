@@ -35,7 +35,7 @@ Scope {
 
         WlSessionLockSurface {
             id: surface
-            color: Palette.bg
+            color: Colors.bg
 
             readonly property var ls: Config.lockscreen || ({})
             readonly property string alignMode: ls.clock_align || "center"
@@ -103,7 +103,7 @@ Scope {
                     implicitWidth: wRow.implicitWidth + Tokens.s6; implicitHeight: 36
                     RowLayout {
                         id: wRow; anchors.centerIn: parent; spacing: Tokens.s2
-                        Icon { name: SystemService.weather.icon || "partly_cloudy_day"; size: Tokens.iconMd; color: Palette.accent }
+                        Icon { name: SystemService.weather.icon || "partly_cloudy_day"; size: Tokens.iconMd; color: Colors.accent }
                         Text {
                             text: SystemService.weather.temp + "°C · " + SystemService.weather.description + " · " + SystemService.weather.city
                             font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium; color: "#ffffff"
@@ -124,14 +124,14 @@ Scope {
                     anchors.fill: parent; anchors.margins: Tokens.s2; spacing: Tokens.s3
                     Rectangle {
                         Layout.preferredWidth: 44; Layout.preferredHeight: 44; radius: Tokens.radiusControl; clip: true
-                        color: Palette.accentContainer
+                        color: Colors.accentContainer
                         Image { anchors.fill: parent; source: MediaService.artUrl; fillMode: Image.PreserveAspectCrop; visible: MediaService.artUrl !== "" }
-                        Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: Tokens.iconLg; color: Palette.fgOnAccentContainer }
+                        Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: Tokens.iconLg; color: Colors.fgOnAccentContainer }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 2
-                        Text { Layout.fillWidth: true; text: MediaService.title; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgPrimary; elide: Text.ElideRight }
-                        Text { Layout.fillWidth: true; text: MediaService.artist; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; color: Palette.fgMuted; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: MediaService.title; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgPrimary; elide: Text.ElideRight }
+                        Text { Layout.fillWidth: true; text: MediaService.artist; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; color: Colors.fgMuted; elide: Text.ElideRight }
                     }
                     IconButton { icon: "skip_previous"; buttonSize: 30; iconSize: Tokens.iconSm; onClicked: MediaService.previous() }
                     IconButton { icon: MediaService.isPlaying ? "pause" : "play_arrow"; active: true; buttonSize: 30; iconSize: Tokens.iconSm; onClicked: MediaService.togglePlay() }
@@ -145,7 +145,7 @@ Scope {
                 anchors.bottom: parent.bottom; anchors.bottomMargin: 72
                 width: 344; implicitHeight: authCol.implicitHeight + Tokens.s8
                 elevation: 2; radius: Tokens.radiusOuter
-                borderAccent: root.authError ? Palette.danger : Palette.alpha(Palette.accent, 0.45)
+                borderAccent: root.authError ? Colors.danger : Colors.alpha(Colors.accent, 0.45)
 
                 transform: Translate { id: shakeTx; x: 0 }
                 SequentialAnimation {
@@ -165,32 +165,32 @@ Scope {
                     RowLayout {
                         Layout.fillWidth: true; spacing: Tokens.s3
                         Rectangle {
-                            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18; color: Palette.accent
+                            Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18; color: Colors.accent
                             Text {
                                 anchors.centerIn: parent; text: (Quickshell.env("USER") || "U").slice(0, 1).toUpperCase()
-                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.Bold; color: Palette.fgOnAccent
+                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.Bold; color: Colors.fgOnAccent
                             }
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 2
-                            Text { text: Quickshell.env("USER") || "user"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                            Text { text: Quickshell.env("USER") || "user"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                             Text {
                                 text: root.statusMsg || (root.fprintChecking ? "Touch fingerprint sensor or enter password" : "Enter password to unlock")
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
-                                color: root.authError ? Palette.danger : Palette.fgMuted
+                                color: root.authError ? Colors.danger : Colors.fgMuted
                             }
                         }
-                        Icon { visible: surface.ls.show_fprint !== false; name: "fingerprint"; size: Tokens.iconXl; color: root.fprintChecking ? Palette.accent : Palette.fgMuted }
+                        Icon { visible: surface.ls.show_fprint !== false; name: "fingerprint"; size: Tokens.iconXl; color: root.fprintChecking ? Colors.accent : Colors.fgMuted }
                     }
 
                     Surface {
                         Layout.fillWidth: true; Layout.preferredHeight: 40; elevation: 3; radius: Tokens.radiusPill
-                        borderAccent: root.authError ? Palette.danger : Palette.accent
+                        borderAccent: root.authError ? Colors.danger : Colors.accent
                         RowLayout {
                             anchors.fill: parent; anchors.leftMargin: Tokens.s4; anchors.rightMargin: Tokens.s1; spacing: Tokens.s2
                             TextInput {
                                 id: passInput; Layout.fillWidth: true; focus: true; echoMode: TextInput.Password
-                                color: Palette.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
+                                color: Colors.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
                                 onAccepted: {
                                     if (!text) return;
                                     root.passwordBuffer = text; text = "";

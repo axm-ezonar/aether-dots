@@ -13,23 +13,23 @@ Rectangle {
 
     radius: Tokens.radiusCard
     color: {
-        if (hovered && elevation >= 3) return Palette.surfaceHover;
+        if (hovered && elevation >= 3) return Colors.surfaceHover;
         switch (elevation) {
-            case 1: return Palette.surfaceRaised;
-            case 2: return Palette.surfaceOverlay;
-            case 3: return Palette.surfaceInteractive;
-            default: return Palette.surfaceBase;
+            case 1: return Colors.surfaceRaised;
+            case 2: return Colors.surfaceOverlay;
+            case 3: return Colors.surfaceInteractive;
+            default: return Colors.surfaceBase;
         }
     }
     border.width: 1
-    border.color: borderAccent.a > 0.01 ? borderAccent : Palette.borderHairline
+    border.color: borderAccent.a > 0.01 ? borderAccent : Colors.borderHairline
 
     Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
     Behavior on border.color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
     // 1px luminous top inner edge on glass surfaces; culled in fullscreen or game mode.
     Rectangle {
-        visible: root.showHighlight && Palette.isGlass && !ShellState.cullEffects && root.elevation <= 2
+        visible: root.showHighlight && Colors.isGlass && !ShellState.cullEffects && root.elevation <= 2
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
@@ -37,6 +37,6 @@ Rectangle {
         anchors.rightMargin: Math.min(root.radius, Tokens.s4)
         anchors.topMargin: 1
         height: 1
-        color: Palette.highlightTop
+        color: Colors.highlightTop
     }
 }

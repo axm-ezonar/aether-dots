@@ -47,7 +47,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Palette.scrim
+        color: Colors.scrim
         MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
     }
 
@@ -67,10 +67,10 @@ PanelWindow {
 
             RowLayout {
                 Layout.fillWidth: true; spacing: Tokens.s2
-                Icon { name: "keyboard"; size: Tokens.iconXl; color: Palette.accent }
-                Text { text: "Keybind Reference"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                Icon { name: "keyboard"; size: Tokens.iconXl; color: Colors.accent }
+                Text { text: "Keybind Reference"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                 Item { Layout.fillWidth: true }
-                Text { text: root.filteredBinds.length + " bindings"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Palette.fgMuted }
+                Text { text: root.filteredBinds.length + " bindings"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Colors.fgMuted }
                 IconButton { icon: "close"; buttonSize: 32; onClicked: ShellState.closeAll() }
             }
 
@@ -78,10 +78,10 @@ PanelWindow {
                 Layout.fillWidth: true; Layout.preferredHeight: 40; elevation: 3; radius: Tokens.radiusControl
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s3; spacing: Tokens.s2
-                    Icon { name: "search"; size: Tokens.iconSm; color: Palette.fgMuted }
+                    Icon { name: "search"; size: Tokens.iconSm; color: Colors.fgMuted }
                     TextInput {
                         id: searchBox; Layout.fillWidth: true
-                        color: Palette.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
+                        color: Colors.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
                         onTextChanged: root.searchQuery = text
                         Keys.onEscapePressed: ShellState.closeAll()
                     }
@@ -90,7 +90,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 36
                     visible: searchBox.text === ""
                     text: "Search shortcut or action..."
-                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
                 }
             }
 
@@ -123,17 +123,17 @@ PanelWindow {
                             anchors.fill: parent; anchors.leftMargin: Tokens.s2; anchors.rightMargin: Tokens.s3; spacing: Tokens.s2
                             Rectangle {
                                 implicitWidth: keyTxt.implicitWidth + Tokens.s3; implicitHeight: 24; radius: Tokens.s1
-                                color: Palette.accentContainer; border.width: 1; border.color: Palette.alpha(Palette.accent, 0.35)
+                                color: Colors.accentContainer; border.width: 1; border.color: Colors.alpha(Colors.accent, 0.35)
                                 Text {
                                     id: keyTxt; anchors.centerIn: parent; text: modelData.combo
-                                    font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold; color: Palette.fgOnAccentContainer
+                                    font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold; color: Colors.fgOnAccentContainer
                                 }
                             }
                             Text {
                                 Layout.fillWidth: true; text: modelData.description
-                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgPrimary; elide: Text.ElideRight
+                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgPrimary; elide: Text.ElideRight
                             }
-                            Text { text: modelData.category; font.family: Tokens.fontMono; font.pixelSize: 10; color: Palette.fgMuted }
+                            Text { text: modelData.category; font.family: Tokens.fontMono; font.pixelSize: 10; color: Colors.fgMuted }
                         }
                     }
                 }

@@ -8,7 +8,7 @@ Item {
     required property string title
     property string subtitle: ""
     property bool checked: false
-    property color accent: Palette.accent
+    property color accent: Colors.accent
 
     signal toggled(bool nextValue)
 
@@ -29,7 +29,7 @@ Item {
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textMd
                 font.weight: Font.Medium
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -39,7 +39,7 @@ Item {
                 text: root.subtitle
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textXs
-                color: Palette.fgMuted
+                color: Colors.fgMuted
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -50,9 +50,9 @@ Item {
             Layout.preferredWidth: 44
             Layout.preferredHeight: 24
             radius: 12
-            color: root.checked ? root.accent : Palette.surfaceInteractive
+            color: root.checked ? root.accent : Colors.surfaceInteractive
             border.width: 1
-            border.color: root.checked ? Palette.alpha(root.accent, 0.8) : Palette.borderHairline
+            border.color: root.checked ? Colors.alpha(root.accent, 0.8) : Colors.borderHairline
 
             Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
@@ -62,7 +62,7 @@ Item {
                 radius: 9
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.checked ? (parent.width - width - 3) : 3
-                color: root.checked ? Palette.fgOnAccent : Palette.fgMuted
+                color: root.checked ? Colors.fgOnAccent : Colors.fgMuted
 
                 Behavior on x {
                     enabled: Motion.enabled

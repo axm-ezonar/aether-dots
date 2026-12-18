@@ -8,8 +8,8 @@ RowLayout {
     id: root
 
     property int barCount: 24
-    property color barColor: Palette.accent
-    property color barColorTop: Palette.tertiary
+    property color barColor: Colors.accent
+    property color barColorTop: Colors.tertiary
     property bool active: true
 
     spacing: 3

@@ -47,7 +47,7 @@ PanelWindow {
     function selectWallpaper(w) {
         if (!w || !w.path) return;
         Config.setValue("wallpaper.current", w.path);
-        Palette.apply("adaptive", w.path);
+        Colors.apply("adaptive", w.path);
         ShellState.showOsd("theme", "Wallpaper: " + w.name, 100);
     }
 
@@ -63,7 +63,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Palette.scrim
+        color: Colors.scrim
         MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
     }
 
@@ -85,11 +85,11 @@ PanelWindow {
                 Layout.fillWidth: true
                 spacing: Tokens.s2
 
-                Icon { name: "wallpaper"; size: Tokens.iconXl; color: Palette.accent }
-                Text { text: "Wallpaper Studio"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                Icon { name: "wallpaper"; size: Tokens.iconXl; color: Colors.accent }
+                Text { text: "Wallpaper Studio"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                 Text {
                     text: String(root.filteredWallpapers.length)
-                    font.family: Tokens.fontMono; font.pixelSize: Tokens.textSm; font.features: Tokens.tabularFeatures; color: Palette.fgMuted
+                    font.family: Tokens.fontMono; font.pixelSize: Tokens.textSm; font.features: Tokens.tabularFeatures; color: Colors.fgMuted
                 }
 
                 Item { Layout.fillWidth: true }
@@ -97,7 +97,7 @@ PanelWindow {
                 PillButton { icon: "grid_view"; text: "Grid"; compact: true; active: root.viewMode === "grid"; onClicked: root.viewMode = "grid" }
                 PillButton { icon: "view_carousel"; text: "Gallery"; compact: true; active: root.viewMode === "gallery"; onClicked: root.viewMode = "gallery" }
                 PillButton { icon: "star"; text: "Favorites"; compact: true; active: root.favoritesOnly; onClicked: root.favoritesOnly = !root.favoritesOnly }
-                IconButton { icon: Palette.isDark ? "dark_mode" : "light_mode"; buttonSize: 32; onClicked: Palette.apply(Palette.isDark ? "light" : "dark", "") }
+                IconButton { icon: Colors.isDark ? "dark_mode" : "light_mode"; buttonSize: 32; onClicked: Colors.apply(Colors.isDark ? "light" : "dark", "") }
                 IconButton { icon: "close"; buttonSize: 32; onClicked: ShellState.closeAll() }
             }
 
@@ -113,11 +113,11 @@ PanelWindow {
 
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s3; spacing: Tokens.s2
-                        Icon { name: "search"; size: Tokens.iconSm; color: Palette.fgMuted }
+                        Icon { name: "search"; size: Tokens.iconSm; color: Colors.fgMuted }
                         TextInput {
                             id: searchBox
                             Layout.fillWidth: true
-                            color: Palette.fgPrimary
+                            color: Colors.fgPrimary
                             font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
                             onTextChanged: root.searchQuery = text
                             Keys.onEscapePressed: ShellState.closeAll()
@@ -127,7 +127,7 @@ PanelWindow {
                         anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 36
                         visible: searchBox.text === ""
                         text: "Filter wallpapers..."
-                        font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+                        font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
                     }
                 }
 
@@ -157,8 +157,8 @@ PanelWindow {
                         required property var modelData
                         text: modelData.label
                         compact: true
-                        active: Palette.preset === modelData.id
-                        onClicked: Palette.apply(modelData.id, "")
+                        active: Colors.preset === modelData.id
+                        onClicked: Colors.apply(modelData.id, "")
                     }
                 }
             }
@@ -185,9 +185,9 @@ PanelWindow {
                     Rectangle {
                         anchors.fill: parent; anchors.margins: Tokens.s1
                         radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s2); clip: true
-                        color: Palette.surfaceRaised
+                        color: Colors.surfaceRaised
                         border.width: card.current ? 2 : 1
-                        border.color: card.current ? Palette.accent : Palette.borderHairline
+                        border.color: card.current ? Colors.accent : Colors.borderHairline
 
                         Image {
                             anchors.fill: parent
@@ -221,7 +221,7 @@ PanelWindow {
                                 verticalAlignment: Text.AlignVCenter
                                 text: card.modelData.name
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; font.weight: card.current ? Font.DemiBold : Font.Normal
-                                color: card.current ? Palette.accent : "#ffffff"; elide: Text.ElideRight
+                                color: card.current ? Colors.accent : "#ffffff"; elide: Text.ElideRight
                             }
                         }
                     }
@@ -257,9 +257,9 @@ PanelWindow {
                         anchors.topMargin: gCard.focused ? Tokens.s2 : Tokens.s8
                         anchors.bottomMargin: gCard.focused ? Tokens.s2 : Tokens.s8
                         radius: Tokens.radiusCard; clip: true
-                        color: Palette.surfaceRaised
+                        color: Colors.surfaceRaised
                         border.width: gCard.focused ? 2 : 1
-                        border.color: gCard.focused ? Palette.accent : Palette.borderHairline
+                        border.color: gCard.focused ? Colors.accent : Colors.borderHairline
                         Behavior on anchors.topMargin { enabled: Motion.enabled; NumberAnimation { duration: Motion.normal; easing.type: Easing.OutCubic } }
                         Behavior on anchors.bottomMargin { enabled: Motion.enabled; NumberAnimation { duration: Motion.normal; easing.type: Easing.OutCubic } }
 

@@ -12,10 +12,10 @@ RowLayout {
     required property PanelWindow barWindow
     spacing: Tokens.s2
 
-    readonly property color audioAcc: Config.moduleAccent("audio", Palette.accent)
-    readonly property color netAcc: Config.moduleAccent("network", Palette.secondary)
-    readonly property color clockAcc: Config.moduleAccent("clock", Palette.fgPrimary)
-    readonly property color ctlAcc: Config.moduleAccent("control_btn", Palette.accent)
+    readonly property color audioAcc: Config.moduleAccent("audio", Colors.accent)
+    readonly property color netAcc: Config.moduleAccent("network", Colors.secondary)
+    readonly property color clockAcc: Config.moduleAccent("clock", Colors.fgPrimary)
+    readonly property color ctlAcc: Config.moduleAccent("control_btn", Colors.accent)
 
     // System tray
     RowLayout {
@@ -56,7 +56,7 @@ RowLayout {
         implicitHeight: 28
         implicitWidth: auRow.implicitWidth + Tokens.s3
         radius: Tokens.radiusControl
-        color: am.containsMouse ? Palette.surfaceHover : "transparent"
+        color: am.containsMouse ? Colors.surfaceHover : "transparent"
         Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
         RowLayout {
@@ -66,13 +66,13 @@ RowLayout {
             Icon {
                 name: AudioService.muted ? "volume_off" : (AudioService.volume > 50 ? "volume_up" : "volume_down")
                 size: Tokens.iconSm
-                color: AudioService.muted ? Palette.danger : root.audioAcc
+                color: AudioService.muted ? Colors.danger : root.audioAcc
             }
             Text {
                 text: AudioService.muted ? "Mute" : (AudioService.volume + "%")
                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Medium
                 font.features: Tokens.tabularFeatures
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
             }
         }
 
@@ -93,7 +93,7 @@ RowLayout {
         implicitHeight: 28
         implicitWidth: nwRow.implicitWidth + Tokens.s2
         radius: Tokens.radiusControl
-        color: nm.containsMouse ? Palette.surfaceHover : "transparent"
+        color: nm.containsMouse ? Colors.surfaceHover : "transparent"
         Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
         RowLayout {
@@ -103,7 +103,7 @@ RowLayout {
             Icon {
                 name: !SystemService.wifiEnabled ? "wifi_off" : (SystemService.wifiSignal > 60 ? "wifi" : "wifi_2_bar")
                 size: Tokens.iconSm
-                color: SystemService.wifiEnabled ? root.netAcc : Palette.fgMuted
+                color: SystemService.wifiEnabled ? root.netAcc : Colors.fgMuted
             }
         }
 
@@ -119,11 +119,11 @@ RowLayout {
         implicitHeight: 28
         implicitWidth: batRow.implicitWidth + Tokens.s3
         radius: Tokens.radiusControl
-        color: bm.containsMouse ? Palette.surfaceHover : "transparent"
+        color: bm.containsMouse ? Colors.surfaceHover : "transparent"
         Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
         readonly property color batCol: Config.moduleAccent("battery",
-            SystemService.batteryCharging ? Palette.accent : (SystemService.batteryPercent <= 20 ? Palette.danger : Palette.fgPrimary))
+            SystemService.batteryCharging ? Colors.accent : (SystemService.batteryPercent <= 20 ? Colors.danger : Colors.fgPrimary))
 
         RowLayout {
             id: batRow
@@ -140,7 +140,7 @@ RowLayout {
                 text: SystemService.batteryPercent + "%"
                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Medium
                 font.features: Tokens.tabularFeatures
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
             }
         }
 
@@ -156,7 +156,7 @@ RowLayout {
         implicitHeight: 28
         implicitWidth: clkRow.implicitWidth + Tokens.s3
         radius: Tokens.radiusControl
-        color: cm.containsMouse || ShellState.activePanel === "dashboard" ? Palette.surfaceHover : "transparent"
+        color: cm.containsMouse || ShellState.activePanel === "dashboard" ? Colors.surfaceHover : "transparent"
         Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
         RowLayout {
@@ -166,7 +166,7 @@ RowLayout {
             Text {
                 text: SystemService.dateStr
                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
-                color: Palette.fgMuted
+                color: Colors.fgMuted
             }
             Text {
                 text: SystemService.timeStr

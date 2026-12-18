@@ -80,7 +80,7 @@ PanelWindow {
                     icon: "apps"
                     buttonSize: 28
                     iconSize: Tokens.iconMd
-                    accent: Config.moduleAccent("launcher", Palette.accent)
+                    accent: Config.moduleAccent("launcher", Colors.accent)
                     active: ShellState.activePanel === "launcher"
                     onClicked: ShellState.togglePanel("launcher")
                     onRightClicked: ShellState.togglePanel("settings")
@@ -116,7 +116,7 @@ PanelWindow {
                             font.family: Tokens.fontSans
                             font.pixelSize: Tokens.textSm
                             font.weight: Font.Medium
-                            color: Config.moduleAccent("active_window", Palette.fgPrimary)
+                            color: Config.moduleAccent("active_window", Colors.fgPrimary)
                             elide: Text.ElideRight
                         }
                     }
@@ -133,7 +133,7 @@ PanelWindow {
                 Rectangle {
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 16
-                    color: Palette.borderHairline
+                    color: Colors.borderHairline
                 }
                 SystemGroup { barWindow: root }
             }

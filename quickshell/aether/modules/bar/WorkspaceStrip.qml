@@ -8,7 +8,7 @@ import "../../components"
 RowLayout {
     id: root
 
-    property color accent: Config.moduleAccent("workspaces", Palette.accent)
+    property color accent: Config.moduleAccent("workspaces", Colors.accent)
     property int draggedWsId: -1
 
     spacing: Tokens.s1
@@ -58,11 +58,11 @@ RowLayout {
             implicitWidth: Math.max(focused ? 32 : 24, row.implicitWidth + Tokens.s3)
             radius: Tokens.radiusPill
             color: {
-                if (drop.containsDrag) return Palette.alpha(Palette.tertiary, 0.55);
-                if (urgent) return Palette.danger;
+                if (drop.containsDrag) return Colors.alpha(Colors.tertiary, 0.55);
+                if (urgent) return Colors.danger;
                 if (focused) return root.accent;
-                if (occupied) return Palette.surfaceInteractive;
-                return mouse.containsMouse ? Palette.surfaceHover : "transparent";
+                if (occupied) return Colors.surfaceInteractive;
+                return mouse.containsMouse ? Colors.surfaceHover : "transparent";
             }
 
             Behavior on implicitWidth {
@@ -82,7 +82,7 @@ RowLayout {
                     font.pixelSize: Tokens.textXs
                     font.weight: pill.focused ? Font.Bold : Font.Medium
                     font.features: Tokens.tabularFeatures
-                    color: pill.focused ? Palette.fgOnAccent : (pill.occupied ? Palette.fgPrimary : Palette.fgMuted)
+                    color: pill.focused ? Colors.fgOnAccent : (pill.occupied ? Colors.fgPrimary : Colors.fgMuted)
                 }
 
                 Repeater {

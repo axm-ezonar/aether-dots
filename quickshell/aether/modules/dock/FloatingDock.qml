@@ -129,9 +129,9 @@ PanelWindow {
                             anchors.fill: parent
                             anchors.margins: -3
                             radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s2)
-                            color: slot.modelData.activated ? Palette.alpha(Palette.accent, 0.20) : (itemMouse.containsMouse ? Palette.surfaceHover : "transparent")
+                            color: slot.modelData.activated ? Colors.alpha(Colors.accent, 0.20) : (itemMouse.containsMouse ? Colors.surfaceHover : "transparent")
                             border.width: slot.modelData.activated ? 1 : 0
-                            border.color: Palette.alpha(Palette.accent, 0.45)
+                            border.color: Colors.alpha(Colors.accent, 0.45)
                         }
 
                         AppIcon {
@@ -147,7 +147,7 @@ PanelWindow {
                         width: slot.modelData.activated ? 14 : (slot.modelData.running ? 5 : 0)
                         height: 3
                         radius: 2
-                        color: slot.modelData.activated ? Palette.accent : Palette.fgMuted
+                        color: slot.modelData.activated ? Colors.accent : Colors.fgMuted
                         visible: slot.modelData.running
                         Behavior on width { enabled: Motion.enabled; NumberAnimation { duration: Motion.fast } }
                     }

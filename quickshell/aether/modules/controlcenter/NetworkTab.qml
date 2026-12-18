@@ -52,14 +52,14 @@ ColumnLayout {
             Layout.preferredHeight: 36
             elevation: 3
             radius: Tokens.radiusControl
-            borderAccent: Palette.accent
+            borderAccent: Colors.accent
 
             TextInput {
                 id: passInput
                 anchors.fill: parent
                 anchors.margins: Tokens.s2
                 echoMode: TextInput.Password
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
                 onAccepted: {
                     wifiConnectProc.exec(["python3", Config.shellDir + "/tools/aether-sys.py", "wifi-connect", root.selectedSsid, text]);
@@ -70,7 +70,7 @@ ColumnLayout {
                 anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: Tokens.s2
                 visible: passInput.text === ""
                 text: "Password for " + root.selectedSsid
-                font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; color: Palette.fgMuted
+                font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; color: Colors.fgMuted
             }
         }
 

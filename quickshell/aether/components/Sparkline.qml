@@ -8,7 +8,7 @@ Canvas {
     property var values: []
     property real minVal: 0
     property real maxVal: 100
-    property color strokeColor: Palette.accent
+    property color strokeColor: Colors.accent
     property bool active: true
 
     onValuesChanged: if (visible && active && !ShellState.cullEffects) requestPaint()

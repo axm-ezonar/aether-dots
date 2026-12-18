@@ -8,7 +8,7 @@ Rectangle {
     property string icon: ""
     property string text: ""
     property bool active: false
-    property color accent: Palette.accent
+    property color accent: Colors.accent
     property bool compact: false
     property bool pill: false
     property int minHeight: compact ? 32 : Tokens.touchTarget
@@ -22,12 +22,12 @@ Rectangle {
 
     color: {
         if (active) return mouse.containsMouse ? Qt.lighter(accent, 1.06) : accent;
-        if (mouse.pressed) return Palette.alpha(accent, 0.22);
-        if (mouse.containsMouse) return Palette.surfaceHover;
-        return Palette.surfaceInteractive;
+        if (mouse.pressed) return Colors.alpha(accent, 0.22);
+        if (mouse.containsMouse) return Colors.surfaceHover;
+        return Colors.surfaceInteractive;
     }
     border.width: 1
-    border.color: active ? Palette.alpha(accent, 0.65) : Palette.borderHairline
+    border.color: active ? Colors.alpha(accent, 0.65) : Colors.borderHairline
 
     scale: mouse.pressed ? 0.97 : 1.0
     Behavior on scale { enabled: Motion.enabled; NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
@@ -43,7 +43,7 @@ Rectangle {
             name: root.icon
             size: root.compact ? Tokens.iconSm : Tokens.iconMd
             filled: root.active
-            color: root.active ? Palette.fgOnAccent : root.accent
+            color: root.active ? Colors.fgOnAccent : root.accent
         }
 
         Text {
@@ -52,7 +52,7 @@ Rectangle {
             font.family: Tokens.fontSans
             font.pixelSize: root.compact ? Tokens.textSm : Tokens.textMd
             font.weight: root.active ? Font.DemiBold : Font.Medium
-            color: root.active ? Palette.fgOnAccent : Palette.fgPrimary
+            color: root.active ? Colors.fgOnAccent : Colors.fgPrimary
             elide: Text.ElideRight
             Layout.maximumWidth: Math.max(40, root.width - (root.compact ? Tokens.s4 : Tokens.s5) - (root.icon !== "" ? Tokens.iconMd + Tokens.s2 : 0))
         }

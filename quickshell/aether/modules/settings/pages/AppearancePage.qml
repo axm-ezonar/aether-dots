@@ -16,7 +16,7 @@ Flickable {
         width: parent.width - Tokens.s2
         spacing: Tokens.s4
 
-        Text { text: "Appearance"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Appearance"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
         SectionCard {
             Layout.fillWidth: true
@@ -28,7 +28,7 @@ Flickable {
                 PillButton { Layout.fillWidth: true; icon: "blur_on"; text: "Glass"; active: Config.profile === "glass"; onClicked: Config.setValue("general.profile", "glass") }
                 PillButton { Layout.fillWidth: true; icon: "layers"; text: "Solid"; active: Config.profile === "solid"; onClicked: Config.setValue("general.profile", "solid") }
                 PillButton { Layout.fillWidth: true; icon: "crop_square"; text: "Minimal"; active: Config.profile === "minimal"; onClicked: Config.setValue("general.profile", "minimal") }
-                IconButton { icon: Palette.isDark ? "dark_mode" : "light_mode"; active: true; onClicked: Palette.apply(Palette.isDark ? "light" : "dark", "") }
+                IconButton { icon: Colors.isDark ? "dark_mode" : "light_mode"; active: true; onClicked: Colors.apply(Colors.isDark ? "light" : "dark", "") }
             }
 
             Flow {
@@ -45,8 +45,8 @@ Flickable {
                     delegate: PillButton {
                         required property var modelData
                         text: modelData.label; compact: true
-                        active: Palette.preset === modelData.id
-                        onClicked: Palette.apply(modelData.id, "")
+                        active: Colors.preset === modelData.id
+                        onClicked: Colors.apply(modelData.id, "")
                     }
                 }
             }
@@ -64,23 +64,23 @@ Flickable {
                     { id: "scheme-neutral", label: "Neutral" },
                     { id: "scheme-monochrome", label: "Monochrome" }
                 ]
-                onSelected: val => Palette.apply("scheme", val)
+                onSelected: val => Colors.apply("scheme", val)
             }
 
             RowLayout {
                 Layout.fillWidth: true; spacing: Tokens.s2
                 Repeater {
                     model: [
-                        { label: "Accent", col: Palette.accent, fg: Palette.fgOnAccent },
-                        { label: "Secondary", col: Palette.secondary, fg: Palette.fgOnAccent },
-                        { label: "Tertiary", col: Palette.tertiary, fg: Palette.fgOnAccent },
-                        { label: "Raised", col: Palette.surfaceRaised, fg: Palette.fgPrimary },
-                        { label: "Danger", col: Palette.danger, fg: Palette.fgOnDanger }
+                        { label: "Accent", col: Colors.accent, fg: Colors.fgOnAccent },
+                        { label: "Secondary", col: Colors.secondary, fg: Colors.fgOnAccent },
+                        { label: "Tertiary", col: Colors.tertiary, fg: Colors.fgOnAccent },
+                        { label: "Raised", col: Colors.surfaceRaised, fg: Colors.fgPrimary },
+                        { label: "Danger", col: Colors.danger, fg: Colors.fgOnDanger }
                     ]
                     delegate: Rectangle {
                         required property var modelData
                         Layout.fillWidth: true; Layout.preferredHeight: 28; radius: Tokens.radiusControl
-                        color: modelData.col; border.width: 1; border.color: Palette.borderHairline
+                        color: modelData.col; border.width: 1; border.color: Colors.borderHairline
                         Text { anchors.centerIn: parent; text: modelData.label; font.family: Tokens.fontMono; font.pixelSize: 10; font.weight: Font.DemiBold; color: modelData.fg }
                     }
                 }

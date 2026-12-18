@@ -14,7 +14,7 @@ ColumnLayout {
     function refresh() { listProc.running = true; }
     Component.onCompleted: refresh()
 
-    Text { text: "Presets & Snapshots"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+    Text { text: "Presets & Snapshots"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
     RowLayout {
         Layout.fillWidth: true; spacing: Tokens.s2
@@ -23,13 +23,13 @@ ColumnLayout {
             Layout.fillWidth: true; Layout.preferredHeight: 36; elevation: 3; radius: Tokens.radiusControl
             TextInput {
                 id: labelInput; anchors.fill: parent; anchors.margins: Tokens.s2
-                color: Palette.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
+                color: Colors.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
             }
             Text {
                 anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: Tokens.s2
                 visible: labelInput.text === ""
                 text: "Snapshot label (e.g. coding-glass, minimal)..."
-                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
             }
         }
 
@@ -61,8 +61,8 @@ ColumnLayout {
 
             RowLayout {
                 anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s2; spacing: Tokens.s3
-                Icon { name: "history"; size: Tokens.iconMd; color: Palette.accent }
-                Text { Layout.fillWidth: true; text: modelData.name; font.family: Tokens.fontMono; font.pixelSize: Tokens.textSm; color: Palette.fgPrimary; elide: Text.ElideRight }
+                Icon { name: "history"; size: Tokens.iconMd; color: Colors.accent }
+                Text { Layout.fillWidth: true; text: modelData.name; font.family: Tokens.fontMono; font.pixelSize: Tokens.textSm; color: Colors.fgPrimary; elide: Text.ElideRight }
                 PillButton { icon: "restart_alt"; text: "Restore"; compact: true; minHeight: 28; onClicked: rollbackProc.exec(["aether", "rollback", modelData.name]) }
             }
         }
@@ -71,7 +71,7 @@ ColumnLayout {
             anchors.centerIn: parent
             visible: root.snapshots.length === 0
             text: "No saved snapshots yet"
-            font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Palette.fgMuted
+            font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Colors.fgMuted
         }
     }
 

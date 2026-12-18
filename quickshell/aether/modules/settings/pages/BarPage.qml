@@ -37,7 +37,7 @@ Flickable {
         selectedModule = modId;
         const cur = (Config.barModuleAccents && Config.barModuleAccents[modId]) || "";
         pickHex = cur;
-        const c = cur ? Qt.color(cur) : Palette.accent;
+        const c = cur ? Qt.color(cur) : Colors.accent;
         pickR = Math.round(c.r * 255); pickG = Math.round(c.g * 255); pickB = Math.round(c.b * 255);
         syncHsl();
     }
@@ -96,7 +96,7 @@ Flickable {
         width: parent.width - Tokens.s2
         spacing: Tokens.s4
 
-        Text { text: "Top Bar & Modules"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Top Bar & Modules"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
         SectionCard {
             Layout.fillWidth: true
@@ -114,21 +114,21 @@ Flickable {
                         readonly property bool sel: root.selectedModule === modelData
                         elevation: 3
                         radius: Tokens.radiusPill
-                        borderAccent: sel ? Palette.accent : "transparent"
+                        borderAccent: sel ? Colors.accent : "transparent"
                         opacity: shown ? 1.0 : 0.45
                         implicitHeight: 34
                         implicitWidth: cRow.implicitWidth + Tokens.s5
 
                         RowLayout {
                             id: cRow; anchors.centerIn: parent; spacing: Tokens.s2
-                            Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; radius: 5; color: Config.moduleAccent(chip.modelData, Palette.accent) }
+                            Rectangle { Layout.preferredWidth: 10; Layout.preferredHeight: 10; radius: 5; color: Config.moduleAccent(chip.modelData, Colors.accent) }
                             Text {
                                 text: root.labels[chip.modelData] || chip.modelData
-                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium; color: Palette.fgPrimary
+                                font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium; color: Colors.fgPrimary
                                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.loadModule(chip.modelData) }
                             }
                             Icon {
-                                name: chip.shown ? "visibility" : "visibility_off"; size: Tokens.iconSm; color: chip.shown ? Palette.accent : Palette.danger
+                                name: chip.shown ? "visibility" : "visibility_off"; size: Tokens.iconSm; color: chip.shown ? Colors.accent : Colors.danger
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: root.toggleVis(chip.modelData) }
                             }
                         }
@@ -145,13 +145,13 @@ Flickable {
                 Layout.fillWidth: true; spacing: Tokens.s2
                 Rectangle {
                     Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12
-                    color: root.pickHex || Palette.accent; border.width: 1; border.color: Palette.borderHairline
+                    color: root.pickHex || Colors.accent; border.width: 1; border.color: Colors.borderHairline
                 }
                 PillButton { text: "RGB"; compact: true; minHeight: 28; active: root.colorMode === "rgb"; onClicked: root.colorMode = "rgb" }
                 PillButton { text: "HSL"; compact: true; minHeight: 28; active: root.colorMode === "hsl"; onClicked: root.colorMode = "hsl" }
                 PillButton { text: "Hex"; compact: true; minHeight: 28; active: root.colorMode === "hex"; onClicked: root.colorMode = "hex" }
                 Item { Layout.fillWidth: true }
-                PillButton { text: "Reset"; compact: true; minHeight: 28; accent: Palette.danger; onClicked: root.applyAccent("") }
+                PillButton { text: "Reset"; compact: true; minHeight: 28; accent: Colors.danger; onClicked: root.applyAccent("") }
             }
 
             ColumnLayout {
@@ -174,11 +174,11 @@ Flickable {
                 visible: root.colorMode === "hex"
                 Layout.fillWidth: true; spacing: Tokens.s2
                 Surface {
-                    Layout.preferredWidth: 144; Layout.preferredHeight: 36; elevation: 3; radius: Tokens.radiusControl; borderAccent: Palette.accent
+                    Layout.preferredWidth: 144; Layout.preferredHeight: 36; elevation: 3; radius: Tokens.radiusControl; borderAccent: Colors.accent
                     TextInput {
                         id: hexField; anchors.fill: parent; anchors.margins: Tokens.s2
                         text: root.pickHex || "#8cb8e8"
-                        color: Palette.fgPrimary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textMd
+                        color: Colors.fgPrimary; font.family: Tokens.fontMono; font.pixelSize: Tokens.textMd
                         onAccepted: if (/^#[0-9a-fA-F]{6}$/.test(text.trim())) root.applyAccent(text.trim())
                     }
                 }
@@ -193,7 +193,7 @@ Flickable {
                         required property string modelData
                         Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 12; color: modelData
                         border.width: root.pickHex.toLowerCase() === modelData ? 2 : 1
-                        border.color: Palette.fgPrimary
+                        border.color: Colors.fgPrimary
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: { root.applyAccent(modelData); root.loadModule(root.selectedModule); } }
                     }
                 }

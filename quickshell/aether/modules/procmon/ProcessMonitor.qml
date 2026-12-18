@@ -40,7 +40,7 @@ PanelWindow {
         anchors.fill: parent
         focus: root.isOpen
         Keys.onEscapePressed: ShellState.closeAll()
-        Rectangle { anchors.fill: parent; color: Palette.scrim; MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() } }
+        Rectangle { anchors.fill: parent; color: Colors.scrim; MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() } }
     }
 
     Surface {
@@ -60,8 +60,8 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.s2
-                Icon { name: "monitoring"; size: Tokens.iconLg; color: Palette.accent }
-                Text { text: "Process Monitor"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                Icon { name: "monitoring"; size: Tokens.iconLg; color: Colors.accent }
+                Text { text: "Process Monitor"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                 Item { Layout.fillWidth: true }
                 PillButton { text: "CPU"; compact: true; minHeight: 28; active: root.sortBy === "cpu"; onClicked: root.sortBy = "cpu" }
                 PillButton { text: "RAM"; compact: true; minHeight: 28; active: root.sortBy === "mem"; onClicked: root.sortBy = "mem" }
@@ -70,20 +70,20 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.s4
-                Text { text: "CPU " + SystemService.cpuUsage + "%"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold; font.features: Tokens.tabularFeatures; color: Palette.accent }
-                Text { text: "RAM " + SystemService.ramUsedGb + " / " + SystemService.ramTotalGb + " GB (" + SystemService.ramUsage + "%)"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Palette.secondary }
+                Text { text: "CPU " + SystemService.cpuUsage + "%"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold; font.features: Tokens.tabularFeatures; color: Colors.accent }
+                Text { text: "RAM " + SystemService.ramUsedGb + " / " + SystemService.ramTotalGb + " GB (" + SystemService.ramUsage + "%)"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Colors.secondary }
                 Item { Layout.fillWidth: true }
-                Text { text: SystemService.cpuTemp + "°C"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Palette.tertiary }
+                Text { text: SystemService.cpuTemp + "°C"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.features: Tokens.tabularFeatures; color: Colors.tertiary }
             }
 
             Surface {
                 Layout.fillWidth: true; Layout.preferredHeight: 36; elevation: 3; radius: Tokens.radiusControl
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s3; spacing: Tokens.s2
-                    Icon { name: "search"; size: Tokens.iconSm; color: Palette.fgMuted }
+                    Icon { name: "search"; size: Tokens.iconSm; color: Colors.fgMuted }
                     TextInput {
                         id: searchBox; Layout.fillWidth: true
-                        color: Palette.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
+                        color: Colors.fgPrimary; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
                         onTextChanged: { root.filterText = text; root.refresh(); }
                         Keys.onEscapePressed: ShellState.closeAll()
                     }
@@ -92,7 +92,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 36
                     visible: searchBox.text === ""
                     text: "Filter running processes..."
-                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
                 }
             }
 
@@ -102,8 +102,8 @@ PanelWindow {
                 delegate: Rectangle {
                     required property var modelData
                     width: ListView.view.width; height: 44; radius: Tokens.radiusControl
-                    color: pmMouse.containsMouse ? Palette.surfaceHover : Palette.surfaceRaised
-                    border.width: 1; border.color: Palette.borderHairline
+                    color: pmMouse.containsMouse ? Colors.surfaceHover : Colors.surfaceRaised
+                    border.width: 1; border.color: Colors.borderHairline
 
                     MouseArea { id: pmMouse; anchors.fill: parent; hoverEnabled: true }
 
@@ -114,28 +114,28 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true; text: modelData.name + " [" + modelData.pid + "]"
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium
-                                color: Palette.fgPrimary; elide: Text.ElideRight
+                                color: Colors.fgPrimary; elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true; text: modelData.cmd
                                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                                color: Palette.fgMuted; elide: Text.ElideRight
+                                color: Colors.fgMuted; elide: Text.ElideRight
                             }
                         }
                         Text {
                             Layout.preferredWidth: 48; horizontalAlignment: Text.AlignRight
                             text: modelData.cpu.toFixed(1) + "%"
                             font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold
-                            font.features: Tokens.tabularFeatures; color: modelData.cpu > 25 ? Palette.danger : Palette.accent
+                            font.features: Tokens.tabularFeatures; color: modelData.cpu > 25 ? Colors.danger : Colors.accent
                         }
                         Text {
                             Layout.preferredWidth: 64; horizontalAlignment: Text.AlignRight
                             text: modelData.rssMb.toFixed(0) + " MB"
                             font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                            font.features: Tokens.tabularFeatures; color: Palette.secondary
+                            font.features: Tokens.tabularFeatures; color: Colors.secondary
                         }
                         IconButton {
-                            icon: "close"; accent: Palette.danger; buttonSize: 28; iconSize: Tokens.iconSm
+                            icon: "close"; accent: Colors.danger; buttonSize: 28; iconSize: Tokens.iconSm
                             onClicked: {
                                 killProc.exec(["python3", Config.shellDir + "/tools/aether-sys.py", "kill", String(modelData.pid)]);
                                 killDelay.restart();

@@ -11,7 +11,7 @@ ColumnLayout {
     property real value: 0.5
     property real from: 0.0
     property real to: 1.0
-    property color accent: Palette.accent
+    property color accent: Colors.accent
     property bool liveUpdate: true
 
     signal moved(real newValue)
@@ -43,7 +43,7 @@ ColumnLayout {
             font.family: Tokens.fontSans
             font.pixelSize: Tokens.textSm
             font.weight: Font.Medium
-            color: Palette.fgPrimary
+            color: Colors.fgPrimary
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -55,7 +55,7 @@ ColumnLayout {
             font.pixelSize: Tokens.textXs
             font.weight: Font.Medium
             font.features: Tokens.tabularFeatures
-            color: Palette.fgMuted
+            color: Colors.fgMuted
         }
     }
 
@@ -69,7 +69,7 @@ ColumnLayout {
             width: parent.width
             height: dragArea.pressed || dragArea.containsMouse ? 8 : 6
             radius: height / 2
-            color: Palette.surfaceInteractive
+            color: Colors.surfaceInteractive
             Behavior on height { enabled: Motion.enabled; NumberAnimation { duration: 100 } }
 
             Rectangle {
@@ -87,7 +87,7 @@ ColumnLayout {
             radius: width / 2
             anchors.verticalCenter: parent.verticalCenter
             x: Math.max(0, Math.min(parent.width - width, root.norm * parent.width - width / 2))
-            color: Palette.fgOnAccent
+            color: Colors.fgOnAccent
             border.width: 2
             border.color: root.accent
 

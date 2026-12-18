@@ -20,7 +20,7 @@ Flickable {
         width: parent.width - Tokens.s2
         spacing: Tokens.s4
 
-        Text { text: "Cursor & Pointer"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Cursor & Pointer"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
         SectionCard {
             Layout.fillWidth: true

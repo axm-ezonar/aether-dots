@@ -20,10 +20,10 @@ PanelWindow {
 
     readonly property bool isBadge: ShellState.osdKind === "mode" || ShellState.osdKind === "theme"
     readonly property color osdAccent: {
-        if (ShellState.osdKind === "volume-mute" || ShellState.osdKind === "mic-mute") return Palette.danger;
-        if (ShellState.osdLabel.indexOf("GAME") !== -1) return Palette.danger;
-        if (ShellState.osdKind === "brightness") return Palette.tertiary;
-        return Palette.accent;
+        if (ShellState.osdKind === "volume-mute" || ShellState.osdKind === "mic-mute") return Colors.danger;
+        if (ShellState.osdLabel.indexOf("GAME") !== -1) return Colors.danger;
+        if (ShellState.osdKind === "brightness") return Colors.tertiary;
+        return Colors.accent;
     }
     readonly property string osdIcon: {
         switch (ShellState.osdKind) {
@@ -45,7 +45,7 @@ PanelWindow {
         anchors.fill: parent
         elevation: 2
         radius: Tokens.radiusPill
-        borderAccent: Palette.alpha(root.osdAccent, 0.45)
+        borderAccent: Colors.alpha(root.osdAccent, 0.45)
 
         RowLayout {
             id: row
@@ -66,7 +66,7 @@ PanelWindow {
                         Layout.fillWidth: true
                         text: ShellState.osdLabel
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold
-                        color: Palette.fgPrimary; elide: Text.ElideRight
+                        color: Colors.fgPrimary; elide: Text.ElideRight
                     }
                     Text {
                         visible: !root.isBadge && ShellState.osdKind !== "zoom"
@@ -82,7 +82,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 6
                     radius: 3
-                    color: Palette.surfaceInteractive
+                    color: Colors.surfaceInteractive
 
                     Rectangle {
                         width: parent.width * Math.max(0, Math.min(1, ShellState.osdValue / 100.0))

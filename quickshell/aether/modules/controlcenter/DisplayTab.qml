@@ -28,7 +28,7 @@ ColumnLayout {
         from: 2500
         to: 6500
         value: root.gammaTemp
-        accent: Palette.tertiary
+        accent: Colors.tertiary
         liveUpdate: false
         onMoved: v => root.gammaTemp = Math.round(v / 100) * 100
         onReleasedValue: v => {
@@ -71,7 +71,7 @@ ColumnLayout {
         onToggled: next => Config.setValue("gamma.auto_schedule", next)
     }
 
-    Text { text: "Screen Shader"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgMuted }
+    Text { text: "Screen Shader"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgMuted }
     Flow {
         Layout.fillWidth: true
         spacing: Tokens.s2

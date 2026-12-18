@@ -43,7 +43,7 @@ PanelWindow {
                     width: parent.width
                     elevation: 2
                     radius: Tokens.radiusCard
-                    borderAccent: wrap.critical ? Palette.danger : "transparent"
+                    borderAccent: wrap.critical ? Colors.danger : "transparent"
                     implicitHeight: inner.implicitHeight + Tokens.s6
 
                     DragHandler {
@@ -66,7 +66,7 @@ PanelWindow {
                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; margins: Tokens.s2 }
                         width: 3
                         radius: 2
-                        color: wrap.critical ? Palette.danger : Palette.accent
+                        color: wrap.critical ? Colors.danger : Colors.accent
                     }
 
                     ColumnLayout {
@@ -82,15 +82,15 @@ PanelWindow {
                                 Layout.fillWidth: true
                                 text: wrap.modelData.appName
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold
-                                color: wrap.critical ? Palette.danger : Palette.accent; elide: Text.ElideRight
+                                color: wrap.critical ? Colors.danger : Colors.accent; elide: Text.ElideRight
                             }
                             Text {
                                 text: wrap.modelData.timeStr
                                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                                font.features: Tokens.tabularFeatures; color: Palette.fgMuted
+                                font.features: Tokens.tabularFeatures; color: Colors.fgMuted
                             }
                             Icon {
-                                name: "close"; size: Tokens.iconSm; color: Palette.fgMuted
+                                name: "close"; size: Tokens.iconSm; color: Colors.fgMuted
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: NotificationService.dismissToast(wrap.modelData.id) }
                             }
                         }
@@ -103,7 +103,7 @@ PanelWindow {
                                 visible: wrap.modelData.image !== ""
                                 Layout.preferredWidth: 40; Layout.preferredHeight: 40
                                 radius: Tokens.innerRadius(Tokens.radiusCard, Tokens.s2); clip: true
-                                color: Palette.surfaceInteractive
+                                color: Colors.surfaceInteractive
                                 Image { anchors.fill: parent; source: wrap.modelData.image; fillMode: Image.PreserveAspectCrop }
                             }
 
@@ -114,14 +114,14 @@ PanelWindow {
                                     Layout.fillWidth: true
                                     text: wrap.modelData.summary
                                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold
-                                    color: Palette.fgPrimary; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
+                                    color: Colors.fgPrimary; wrapMode: Text.WordWrap; maximumLineCount: 2; elide: Text.ElideRight
                                 }
                                 Text {
                                     Layout.fillWidth: true
                                     visible: wrap.modelData.body !== ""
                                     text: wrap.modelData.body
                                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
-                                    color: Palette.fgMuted; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
+                                    color: Colors.fgMuted; wrapMode: Text.WordWrap; maximumLineCount: 3; elide: Text.ElideRight
                                 }
                             }
                         }

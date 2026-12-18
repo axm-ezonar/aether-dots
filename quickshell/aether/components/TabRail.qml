@@ -56,9 +56,9 @@ Surface {
                     Layout.fillWidth: true
                     Layout.preferredHeight: Tokens.touchTarget
                     radius: Tokens.innerRadius(Tokens.radiusCard, Tokens.s2)
-                    color: sel ? Palette.accentContainer : (navMouse.containsMouse ? Palette.surfaceHover : "transparent")
+                    color: sel ? Colors.accentContainer : (navMouse.containsMouse ? Colors.surfaceHover : "transparent")
                     border.width: sel ? 1 : 0
-                    border.color: Palette.alpha(Palette.accent, 0.35)
+                    border.color: Colors.alpha(Colors.accent, 0.35)
                     Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
                     RowLayout {
@@ -70,14 +70,14 @@ Surface {
                             name: navItem.modelData.icon || "circle"
                             size: Tokens.iconMd
                             filled: navItem.sel
-                            color: navItem.sel ? Palette.fgOnAccentContainer : Palette.fgMuted
+                            color: navItem.sel ? Colors.fgOnAccentContainer : Colors.fgMuted
                         }
                         Text {
                             text: navItem.modelData.label || ""
                             font.family: Tokens.fontSans
                             font.pixelSize: Tokens.textMd
                             font.weight: navItem.sel ? Font.DemiBold : Font.Medium
-                            color: navItem.sel ? Palette.fgOnAccentContainer : Palette.fgPrimary
+                            color: navItem.sel ? Colors.fgOnAccentContainer : Colors.fgPrimary
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                         }

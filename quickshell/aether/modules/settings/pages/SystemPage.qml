@@ -16,7 +16,7 @@ Flickable {
         width: parent.width - Tokens.s2
         spacing: Tokens.s4
 
-        Text { text: "Plugins, Dock & Power Hygiene"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Plugins, Dock & Power Hygiene"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
         SectionCard {
             Layout.fillWidth: true
@@ -50,7 +50,7 @@ Flickable {
             SliderRow {
                 label: "Daily Screen-Time Goal"
                 valueText: Math.round(Config.wellbeingGoalMinutes / 60) + " h"
-                from: 60; to: 720; value: Config.wellbeingGoalMinutes; accent: Palette.tertiary; liveUpdate: false
+                from: 60; to: 720; value: Config.wellbeingGoalMinutes; accent: Colors.tertiary; liveUpdate: false
                 onReleasedValue: v => Config.setValue("wellbeing.daily_goal_minutes", Math.round(v / 30) * 30)
             }
         }

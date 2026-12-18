@@ -18,7 +18,7 @@ PanelWindow {
 
     anchors { top: true }
 
-    readonly property color islandAccent: Config.moduleAccent("dynamic_island", Palette.accent)
+    readonly property color islandAccent: Config.moduleAccent("dynamic_island", Colors.accent)
     readonly property bool expanded: ShellState.islandExpanded
     readonly property int topOffset: (Config.barFloating && !Tokens.sharp) ? (Config.barMargin + Tokens.s1) : Tokens.s1
 
@@ -40,8 +40,8 @@ PanelWindow {
         elevation: root.expanded ? 2 : 1
         radius: root.expanded ? Tokens.radiusOuter : Tokens.radiusPill
         borderAccent: ShellState.isRecording
-            ? Palette.alpha(Palette.danger, 0.75)
-            : (ShellState.gameMode ? Palette.alpha(Palette.danger, 0.6) : (root.expanded ? Palette.alpha(root.islandAccent, 0.35) : "transparent"))
+            ? Colors.alpha(Colors.danger, 0.75)
+            : (ShellState.gameMode ? Colors.alpha(Colors.danger, 0.6) : (root.expanded ? Colors.alpha(root.islandAccent, 0.35) : "transparent"))
 
         Behavior on radius { enabled: Motion.enabled; NumberAnimation { duration: Motion.fast } }
 
@@ -76,7 +76,7 @@ PanelWindow {
 
                 Rectangle {
                     Layout.preferredWidth: 8; Layout.preferredHeight: 8; radius: 4
-                    color: Palette.danger
+                    color: Colors.danger
                     SequentialAnimation on opacity {
                         loops: Animation.Infinite
                         running: ShellState.isRecording && !ShellState.gameMode
@@ -90,13 +90,13 @@ PanelWindow {
                     text: "REC " + MediaService.formatTime(ShellState.recordingSeconds)
                     font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Bold
                     font.features: Tokens.tabularFeatures
-                    color: Palette.danger
+                    color: Colors.danger
                 }
 
                 PillButton {
                     text: "Stop"
                     active: true
-                    accent: Palette.danger
+                    accent: Colors.danger
                     compact: true
                     minHeight: 22
                     onClicked: stopRecProc.running = true
@@ -116,7 +116,7 @@ PanelWindow {
                     Layout.fillWidth: true
                     text: ShellState.islandNoticeTitle + (ShellState.islandNoticeBody ? " — " + ShellState.islandNoticeBody : "")
                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium
-                    color: Palette.fgPrimary; elide: Text.ElideRight
+                    color: Colors.fgPrimary; elide: Text.ElideRight
                 }
             }
 
@@ -130,16 +130,16 @@ PanelWindow {
 
                 Rectangle {
                     Layout.preferredWidth: 20; Layout.preferredHeight: 20; radius: 10
-                    color: Palette.accentContainer; clip: true
+                    color: Colors.accentContainer; clip: true
                     Image { anchors.fill: parent; source: MediaService.artUrl; fillMode: Image.PreserveAspectCrop; visible: MediaService.artUrl !== "" }
-                    Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: 13; color: Palette.fgOnAccentContainer }
+                    Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: 13; color: Colors.fgOnAccentContainer }
                 }
 
                 Text {
                     Layout.fillWidth: true
                     text: MediaService.title
                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.Medium
-                    color: Palette.fgPrimary; elide: Text.ElideRight
+                    color: Colors.fgPrimary; elide: Text.ElideRight
                 }
 
                 Icon {
@@ -159,7 +159,7 @@ PanelWindow {
                 Icon {
                     name: ShellState.gameMode ? "sports_esports" : (ShellState.focusMode ? "center_focus_strong" : (SystemService.weather.icon || "partly_cloudy_day"))
                     size: Tokens.iconSm
-                    color: ShellState.gameMode ? Palette.danger : root.islandAccent
+                    color: ShellState.gameMode ? Colors.danger : root.islandAccent
                 }
 
                 Text {
@@ -168,7 +168,7 @@ PanelWindow {
                     font.pixelSize: Tokens.textSm
                     font.weight: Font.Medium
                     font.features: Tokens.tabularFeatures
-                    color: ShellState.gameMode ? Palette.danger : Palette.fgPrimary
+                    color: ShellState.gameMode ? Colors.danger : Colors.fgPrimary
                 }
             }
         }

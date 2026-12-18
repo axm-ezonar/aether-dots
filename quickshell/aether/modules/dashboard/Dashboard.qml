@@ -5,6 +5,7 @@ import Quickshell.Wayland
 import "../../theme"
 import "../../services"
 import "../../components"
+import "."
 
 PanelWindow {
     id: root
@@ -25,7 +26,7 @@ PanelWindow {
         Keys.onEscapePressed: ShellState.closeAll()
         Rectangle {
             anchors.fill: parent
-            color: Palette.scrim
+            color: Colors.scrim
             MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
         }
     }
@@ -59,12 +60,12 @@ PanelWindow {
                     Text {
                         text: SystemService.timeSecStr
                         font.family: Tokens.fontMono; font.pixelSize: Tokens.textDisplay; font.weight: Font.Bold
-                        font.features: Tokens.tabularFeatures; color: Palette.fgPrimary
+                        font.features: Tokens.tabularFeatures; color: Colors.fgPrimary
                     }
                     Text {
                         text: SystemService.fullDateStr
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
-                        color: Palette.fgMuted
+                        color: Colors.fgMuted
                     }
                 }
 
@@ -74,7 +75,7 @@ PanelWindow {
                     spacing: Tokens.s2
                     PillButton { icon: "blur_on"; text: "Glass"; compact: true; active: Config.profile === "glass" && !ShellState.focusMode; onClicked: Config.setValue("general.profile", "glass") }
                     PillButton { icon: "layers"; text: "Solid"; compact: true; active: Config.profile === "solid" && !ShellState.focusMode; onClicked: Config.setValue("general.profile", "solid") }
-                    IconButton { icon: Palette.isDark ? "dark_mode" : "light_mode"; buttonSize: 32; onClicked: Palette.apply(Palette.isDark ? "light" : "dark", "") }
+                    IconButton { icon: Colors.isDark ? "dark_mode" : "light_mode"; buttonSize: 32; onClicked: Colors.apply(Colors.isDark ? "light" : "dark", "") }
                     IconButton { icon: "settings"; buttonSize: 32; onClicked: ShellState.openPanel("settings") }
                 }
             }

@@ -30,7 +30,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Palette.scrim
+        color: Colors.scrim
         MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
     }
 
@@ -51,11 +51,11 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.s2
-                Icon { name: "content_paste"; size: Tokens.iconLg; color: Palette.accent }
-                Text { text: "Clipboard History"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                Icon { name: "content_paste"; size: Tokens.iconLg; color: Colors.accent }
+                Text { text: "Clipboard History"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                 Item { Layout.fillWidth: true }
                 PillButton { icon: "clear_all"; text: "Unpinned"; compact: true; onClicked: ClipboardService.clearAll(false) }
-                PillButton { icon: "delete_sweep"; text: "All"; compact: true; accent: Palette.danger; onClicked: ClipboardService.clearAll(true) }
+                PillButton { icon: "delete_sweep"; text: "All"; compact: true; accent: Colors.danger; onClicked: ClipboardService.clearAll(true) }
             }
 
             Surface {
@@ -66,11 +66,11 @@ PanelWindow {
 
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s3; spacing: Tokens.s2
-                    Icon { name: "search"; size: Tokens.iconSm; color: Palette.fgMuted }
+                    Icon { name: "search"; size: Tokens.iconSm; color: Colors.fgMuted }
                     TextInput {
                         id: searchBox
                         Layout.fillWidth: true
-                        color: Palette.fgPrimary
+                        color: Colors.fgPrimary
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd
                         onTextChanged: ClipboardService.refresh(text)
                         Keys.onEscapePressed: ShellState.closeAll()
@@ -80,7 +80,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 36
                     visible: searchBox.text === ""
                     text: "Filter copied text or images..."
-                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
                 }
             }
 
@@ -97,7 +97,7 @@ PanelWindow {
                     width: ListView.view.width
                     elevation: 1
                     radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s4)
-                    borderAccent: modelData.pinned ? Palette.alpha(Palette.accent, 0.55) : "transparent"
+                    borderAccent: modelData.pinned ? Colors.alpha(Colors.accent, 0.55) : "transparent"
                     implicitHeight: modelData.kind === "image" ? 92 : Math.max(52, row.implicitHeight + Tokens.s4)
 
                     MouseArea {
@@ -113,7 +113,7 @@ PanelWindow {
                             visible: clipCard.modelData.kind === "image" && clipCard.modelData.imagePath !== ""
                             Layout.preferredWidth: 104; Layout.preferredHeight: 72
                             radius: Tokens.radiusControl; clip: true
-                            color: Palette.surfaceBase
+                            color: Colors.surfaceBase
                             Image {
                                 anchors.fill: parent
                                 source: clipCard.modelData.imagePath ? ("file://" + clipCard.modelData.imagePath) : ""
@@ -129,13 +129,13 @@ PanelWindow {
                                 text: clipCard.modelData.preview
                                 font.family: clipCard.modelData.kind === "text" ? Tokens.fontMono : Tokens.fontSans
                                 font.pixelSize: Tokens.textSm
-                                color: Palette.fgPrimary
+                                color: Colors.fgPrimary
                                 wrapMode: Text.WrapAnywhere; maximumLineCount: 3; elide: Text.ElideRight
                             }
                             Text {
                                 text: (clipCard.modelData.pinned ? "Pinned · " : "") + clipCard.modelData.mime
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
-                                color: clipCard.modelData.pinned ? Palette.accent : Palette.fgMuted
+                                color: clipCard.modelData.pinned ? Colors.accent : Colors.fgMuted
                             }
                         }
 
@@ -144,7 +144,7 @@ PanelWindow {
                             onClicked: ClipboardService.togglePin(clipCard.modelData.id)
                         }
                         IconButton {
-                            icon: "delete"; accent: Palette.danger; buttonSize: 32; iconSize: Tokens.iconSm
+                            icon: "delete"; accent: Colors.danger; buttonSize: 32; iconSize: Tokens.iconSm
                             onClicked: ClipboardService.deleteItem(clipCard.modelData.id)
                         }
                     }
@@ -154,7 +154,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     visible: ClipboardService.entries.length === 0
                     text: "Clipboard history is empty"
-                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Palette.fgMuted
+                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Colors.fgMuted
                 }
             }
         }

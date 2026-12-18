@@ -33,7 +33,7 @@ Surface {
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textMd
                 font.weight: Font.DemiBold
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
@@ -43,7 +43,7 @@ Surface {
                 text: root.subtitle
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textXs
-                color: Palette.fgMuted
+                color: Colors.fgMuted
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }

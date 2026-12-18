@@ -52,17 +52,17 @@ PanelWindow {
                 Text {
                     text: "Notifications"
                     font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold
-                    color: Palette.fgPrimary
+                    color: Colors.fgPrimary
                 }
                 Rectangle {
                     visible: NotificationService.history.length > 0
                     implicitWidth: cntTxt.implicitWidth + Tokens.s3; implicitHeight: 20; radius: 10
-                    color: Palette.accentContainer
+                    color: Colors.accentContainer
                     Text {
                         id: cntTxt; anchors.centerIn: parent
                         text: String(NotificationService.history.length)
                         font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Bold
-                        font.features: Tokens.tabularFeatures; color: Palette.fgOnAccentContainer
+                        font.features: Tokens.tabularFeatures; color: Colors.fgOnAccentContainer
                     }
                 }
                 Item { Layout.fillWidth: true }
@@ -94,7 +94,7 @@ PanelWindow {
                     width: ListView.view.width
                     elevation: 1
                     radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s4)
-                    borderAccent: modelData.urgency === NotificationUrgency.Critical ? Palette.danger : "transparent"
+                    borderAccent: modelData.urgency === NotificationUrgency.Critical ? Colors.danger : "transparent"
                     implicitHeight: hCol.implicitHeight + Tokens.s6
 
                     ColumnLayout {
@@ -108,28 +108,28 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true; text: histCard.modelData.appName
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold
-                                color: Palette.accent; elide: Text.ElideRight
+                                color: Colors.accent; elide: Text.ElideRight
                             }
                             Text {
                                 text: histCard.modelData.timeStr
                                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
-                                font.features: Tokens.tabularFeatures; color: Palette.fgMuted
+                                font.features: Tokens.tabularFeatures; color: Colors.fgMuted
                             }
                             Icon {
-                                name: "close"; size: Tokens.iconSm; color: Palette.fgMuted
+                                name: "close"; size: Tokens.iconSm; color: Colors.fgMuted
                                 MouseArea { anchors.fill: parent; anchors.margins: -4; cursorShape: Qt.PointingHandCursor; onClicked: NotificationService.dismissHistoryItem(histCard.modelData.id) }
                             }
                         }
                         Text {
                             Layout.fillWidth: true; text: histCard.modelData.summary
                             font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold
-                            color: Palette.fgPrimary; wrapMode: Text.WordWrap
+                            color: Colors.fgPrimary; wrapMode: Text.WordWrap
                         }
                         Text {
                             Layout.fillWidth: true; visible: histCard.modelData.body !== ""
                             text: histCard.modelData.body
                             font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
-                            color: Palette.fgMuted; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
+                            color: Colors.fgMuted; wrapMode: Text.WordWrap; maximumLineCount: 4; elide: Text.ElideRight
                         }
                     }
                 }
@@ -138,8 +138,8 @@ PanelWindow {
                     anchors.centerIn: parent
                     visible: NotificationService.history.length === 0
                     spacing: Tokens.s2
-                    Icon { Layout.alignment: Qt.AlignHCenter; name: "notifications_paused"; size: 32; color: Palette.fgMuted }
-                    Text { Layout.alignment: Qt.AlignHCenter; text: "No notifications"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Palette.fgMuted }
+                    Icon { Layout.alignment: Qt.AlignHCenter; name: "notifications_paused"; size: 32; color: Colors.fgMuted }
+                    Text { Layout.alignment: Qt.AlignHCenter; text: "No notifications"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Colors.fgMuted }
                 }
             }
         }

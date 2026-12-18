@@ -16,7 +16,7 @@ Flickable {
         width: parent.width
         spacing: Tokens.s3
 
-        Text { text: "Equalizer"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgMuted }
+        Text { text: "Equalizer"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgMuted }
         Flow {
             Layout.fillWidth: true
             spacing: Tokens.s2
@@ -62,7 +62,7 @@ Flickable {
 
         RowLayout {
             Layout.fillWidth: true
-            Text { text: "Applications"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgMuted }
+            Text { text: "Applications"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgMuted }
             Item { Layout.fillWidth: true }
             IconButton { icon: "refresh"; buttonSize: 28; iconSize: Tokens.iconSm; onClicked: AudioService.refreshDetails() }
         }
@@ -70,7 +70,7 @@ Flickable {
         Text {
             visible: AudioService.apps.length === 0
             text: "No active audio streams"
-            font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted
+            font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted
         }
 
         Repeater {
@@ -89,14 +89,14 @@ Flickable {
                 IconButton {
                     icon: modelData.muted ? "volume_off" : "volume_up"
                     active: modelData.muted
-                    accent: Palette.danger
+                    accent: Colors.danger
                     buttonSize: 32
                     onClicked: AudioService.toggleAppMute(modelData.id)
                 }
             }
         }
 
-        Text { text: "Output Devices"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgMuted }
+        Text { text: "Output Devices"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgMuted }
         Repeater {
             model: AudioService.sinks
             delegate: PillButton {
@@ -110,7 +110,7 @@ Flickable {
             }
         }
 
-        Text { text: "Input Devices"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Palette.fgMuted }
+        Text { text: "Input Devices"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; font.weight: Font.DemiBold; color: Colors.fgMuted }
         Repeater {
             model: AudioService.sources
             delegate: PillButton {

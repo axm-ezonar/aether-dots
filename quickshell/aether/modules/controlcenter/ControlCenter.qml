@@ -7,6 +7,7 @@ import Quickshell.Services.UPower
 import "../../theme"
 import "../../services"
 import "../../components"
+import "."
 
 PanelWindow {
     id: root
@@ -37,7 +38,7 @@ PanelWindow {
         Keys.onEscapePressed: ShellState.closeAll()
         Rectangle {
             anchors.fill: parent
-            color: Palette.scrim
+            color: Colors.scrim
             MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
         }
     }
@@ -61,7 +62,7 @@ PanelWindow {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: Tokens.s2
-                Text { text: "Control Center"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+                Text { text: "Control Center"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
                 Item { Layout.fillWidth: true }
                 IconButton { icon: "notifications"; buttonSize: 32; iconSize: Tokens.iconSm; onClicked: ShellState.openPanel("notifications") }
                 IconButton { icon: "settings"; buttonSize: 32; iconSize: Tokens.iconSm; onClicked: ShellState.openPanel("settings") }
@@ -102,7 +103,7 @@ PanelWindow {
                 }
                 PillButton {
                     Layout.fillWidth: true; icon: "sports_esports"; text: "Game"
-                    active: ShellState.gameMode; accent: Palette.danger; compact: true
+                    active: ShellState.gameMode; accent: Colors.danger; compact: true
                     onClicked: gameProc.running = true
                 }
                 PillButton {
@@ -128,7 +129,7 @@ PanelWindow {
                         label: "Brightness"
                         valueText: SystemService.brightness + "%"
                         from: 5; to: 100; value: SystemService.brightness
-                        accent: Palette.tertiary
+                        accent: Colors.tertiary
                         onMoved: v => SystemService.setBrightness(v)
                     }
 
@@ -137,7 +138,7 @@ PanelWindow {
                         label: "Output Volume"
                         valueText: AudioService.muted ? "Muted" : (AudioService.volume + "%")
                         from: 0; to: 150; value: AudioService.volume
-                        accent: AudioService.muted ? Palette.danger : Palette.accent
+                        accent: AudioService.muted ? Colors.danger : Colors.accent
                         onMoved: v => AudioService.setVolume(v)
                     }
                 }

@@ -21,7 +21,7 @@ Flickable {
         width: parent.width - Tokens.s2
         spacing: Tokens.s4
 
-        Text { text: "Display, Shaders & Idle"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Display, Shaders & Idle"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
 
         SectionCard {
             Layout.fillWidth: true

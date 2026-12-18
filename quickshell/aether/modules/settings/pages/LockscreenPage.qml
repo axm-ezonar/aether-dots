@@ -11,7 +11,7 @@ ColumnLayout {
 
     RowLayout {
         Layout.fillWidth: true
-        Text { text: "Lockscreen Layout"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Palette.fgPrimary }
+        Text { text: "Lockscreen Layout"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textXl; font.weight: Font.DemiBold; color: Colors.fgPrimary }
         Item { Layout.fillWidth: true }
         PillButton { icon: "lock"; text: "Lock Now"; compact: true; onClicked: { ShellState.closeAll(); ShellState.screenLocked = true; } }
     }
@@ -21,9 +21,9 @@ ColumnLayout {
         Layout.preferredHeight: 264
         radius: Tokens.radiusCard
         clip: true
-        color: Palette.surf0
+        color: Colors.surf0
         border.width: 1
-        border.color: Palette.borderHairline
+        border.color: Colors.borderHairline
 
         Image {
             anchors.fill: parent
@@ -72,7 +72,7 @@ ColumnLayout {
             }
             Rectangle {
                 Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 168; Layout.preferredHeight: 28; radius: 14
-                color: Qt.rgba(0, 0, 0, 0.65); border.width: 1; border.color: Palette.accent
+                color: Qt.rgba(0, 0, 0, 0.65); border.width: 1; border.color: Colors.accent
                 Text { anchors.centerIn: parent; text: Config.lockscreen.show_fprint !== false ? "PAM + Fingerprint" : "PAM Password"; font.family: Tokens.fontSans; font.pixelSize: 9; color: "#ffffff" }
             }
         }
@@ -84,7 +84,7 @@ ColumnLayout {
 
         RowLayout {
             Layout.fillWidth: true; spacing: Tokens.s2
-            Text { text: "Alignment"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Palette.fgMuted }
+            Text { text: "Alignment"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm; color: Colors.fgMuted }
             PillButton { text: "Left"; compact: true; minHeight: 28; active: Config.lockscreen.clock_align === "left"; onClicked: Config.setValue("lockscreen.clock_align", "left") }
             PillButton { text: "Center"; compact: true; minHeight: 28; active: Config.lockscreen.clock_align === "center"; onClicked: Config.setValue("lockscreen.clock_align", "center") }
             PillButton { text: "Right"; compact: true; minHeight: 28; active: Config.lockscreen.clock_align === "right"; onClicked: Config.setValue("lockscreen.clock_align", "right") }
@@ -102,7 +102,7 @@ ColumnLayout {
         RowLayout {
             Layout.fillWidth: true; spacing: Tokens.s4
             SliderRow { label: "Clock Size"; valueText: (Config.lockscreen.clock_size || 84) + "px"; from: 48; to: 120; value: Config.lockscreen.clock_size || 84; liveUpdate: false; onReleasedValue: v => Config.setValue("lockscreen.clock_size", Math.round(v)) }
-            SliderRow { label: "Backdrop Blur"; valueText: String(Config.lockscreen.blur_radius || 48); from: 0; to: 64; value: Config.lockscreen.blur_radius || 48; accent: Palette.secondary; liveUpdate: false; onReleasedValue: v => Config.setValue("lockscreen.blur_radius", Math.round(v)) }
+            SliderRow { label: "Backdrop Blur"; valueText: String(Config.lockscreen.blur_radius || 48); from: 0; to: 64; value: Config.lockscreen.blur_radius || 48; accent: Colors.secondary; liveUpdate: false; onReleasedValue: v => Config.setValue("lockscreen.blur_radius", Math.round(v)) }
         }
 
         Flow {

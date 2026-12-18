@@ -7,7 +7,7 @@ Rectangle {
     required property string icon
     property bool active: false
     property bool filled: active
-    property color accent: Palette.accent
+    property color accent: Colors.accent
     property int buttonSize: Tokens.touchTarget
     property int iconSize: Tokens.iconMd
 
@@ -20,12 +20,12 @@ Rectangle {
 
     color: {
         if (active) return mouse.containsMouse ? Qt.lighter(accent, 1.06) : accent;
-        if (mouse.pressed) return Palette.alpha(accent, 0.22);
-        if (mouse.containsMouse) return Palette.surfaceHover;
-        return Palette.surfaceInteractive;
+        if (mouse.pressed) return Colors.alpha(accent, 0.22);
+        if (mouse.containsMouse) return Colors.surfaceHover;
+        return Colors.surfaceInteractive;
     }
     border.width: 1
-    border.color: active ? Palette.alpha(accent, 0.7) : Palette.borderHairline
+    border.color: active ? Colors.alpha(accent, 0.7) : Colors.borderHairline
 
     scale: mouse.pressed ? 0.95 : 1.0
     Behavior on scale { enabled: Motion.enabled; NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
@@ -36,7 +36,7 @@ Rectangle {
         name: root.icon
         size: root.iconSize
         filled: root.filled
-        color: root.active ? Palette.fgOnAccent : Palette.fgPrimary
+        color: root.active ? Colors.fgOnAccent : Colors.fgPrimary
     }
 
     MouseArea {

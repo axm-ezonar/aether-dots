@@ -30,13 +30,13 @@ ColumnLayout {
                     Layout.preferredWidth: 64
                     Layout.preferredHeight: 64
                     radius: Tokens.innerRadius(Tokens.radiusCard, Tokens.s2)
-                    color: Palette.accentContainer
+                    color: Colors.accentContainer
                     clip: true
                     border.width: 1
-                    border.color: Palette.borderHairline
+                    border.color: Colors.borderHairline
 
                     Image { anchors.fill: parent; source: MediaService.artUrl; fillMode: Image.PreserveAspectCrop; visible: MediaService.artUrl !== "" }
-                    Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: 28; color: Palette.fgOnAccentContainer }
+                    Icon { anchors.centerIn: parent; visible: MediaService.artUrl === ""; name: "music_note"; size: 28; color: Colors.fgOnAccentContainer }
                 }
 
                 ColumnLayout {
@@ -47,20 +47,20 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: MediaService.title
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.DemiBold
-                        color: Palette.fgPrimary; elide: Text.ElideRight
+                        color: Colors.fgPrimary; elide: Text.ElideRight
                     }
                     Text {
                         Layout.fillWidth: true
                         text: MediaService.artist || (MediaService.hasPlayer ? "Media Player" : "Play audio to activate spectrum")
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textSm
-                        color: Palette.fgMuted; elide: Text.ElideRight
+                        color: Colors.fgMuted; elide: Text.ElideRight
                     }
                     Text {
                         Layout.fillWidth: true
                         visible: MediaService.album !== ""
                         text: MediaService.album
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
-                        color: Palette.accent; elide: Text.ElideRight
+                        color: Colors.accent; elide: Text.ElideRight
                     }
                 }
             }
@@ -116,7 +116,7 @@ ColumnLayout {
             PillButton {
                 Layout.fillWidth: true; icon: "bolt"; text: "Perf"; compact: true
                 active: SystemService.powerProfile === PowerProfile.Performance
-                accent: Palette.danger
+                accent: Colors.danger
                 onClicked: SystemService.setPowerProfile(PowerProfile.Performance)
             }
         }

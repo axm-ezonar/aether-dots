@@ -8,7 +8,7 @@ import "../../components"
 ColumnLayout {
     id: root
 
-    property color accent: Palette.accent
+    property color accent: Colors.accent
     property bool active: false
 
     spacing: Tokens.s3
@@ -21,10 +21,10 @@ ColumnLayout {
             Layout.preferredWidth: 56
             Layout.preferredHeight: 56
             radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s4)
-            color: Palette.accentContainer
+            color: Colors.accentContainer
             clip: true
             border.width: 1
-            border.color: Palette.borderHairline
+            border.color: Colors.borderHairline
 
             Image {
                 anchors.fill: parent
@@ -37,7 +37,7 @@ ColumnLayout {
                 visible: MediaService.artUrl === ""
                 name: "music_note"
                 size: Tokens.iconXl
-                color: Palette.fgOnAccentContainer
+                color: Colors.fgOnAccentContainer
             }
         }
 
@@ -51,7 +51,7 @@ ColumnLayout {
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textLg
                 font.weight: Font.DemiBold
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
                 elide: Text.ElideRight
             }
 
@@ -64,7 +64,7 @@ ColumnLayout {
                         : "Open Dashboard for telemetry")
                 font.family: Tokens.fontSans
                 font.pixelSize: Tokens.textSm
-                color: Palette.fgMuted
+                color: Colors.fgMuted
                 elide: Text.ElideRight
             }
 
@@ -99,7 +99,7 @@ ColumnLayout {
         Layout.preferredHeight: 32
         barCount: 24
         barColor: root.accent
-        barColorTop: Palette.tertiary
+        barColorTop: Colors.tertiary
         active: root.active && MediaService.isPlaying
     }
 
@@ -131,7 +131,7 @@ ColumnLayout {
             icon: ShellState.isRecording ? "stop_circle" : "videocam"
             text: ShellState.isRecording ? "Stop" : "Record"
             active: ShellState.isRecording
-            accent: Palette.danger
+            accent: Colors.danger
             compact: true
             onClicked: recProc.running = true
         }

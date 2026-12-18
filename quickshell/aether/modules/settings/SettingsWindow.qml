@@ -35,7 +35,7 @@ PanelWindow {
         anchors.fill: parent
         focus: root.isOpen
         Keys.onEscapePressed: ShellState.closeAll()
-        Rectangle { anchors.fill: parent; color: Palette.scrim; MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() } }
+        Rectangle { anchors.fill: parent; color: Colors.scrim; MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() } }
     }
 
     Surface {
@@ -61,11 +61,11 @@ PanelWindow {
                     Layout.fillWidth: true
                     Layout.leftMargin: Tokens.s2
                     spacing: Tokens.s2
-                    Icon { name: "tune"; size: Tokens.iconXl; color: Palette.accent }
+                    Icon { name: "tune"; size: Tokens.iconXl; color: Colors.accent }
                     ColumnLayout {
                         spacing: 0
-                        Text { text: "Aether"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.DemiBold; color: Palette.fgPrimary }
-                        Text { text: "Settings Studio"; font.family: Tokens.fontMono; font.pixelSize: 10; color: Palette.fgMuted }
+                        Text { text: "Aether"; font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.DemiBold; color: Colors.fgPrimary }
+                        Text { text: "Settings Studio"; font.family: Tokens.fontMono; font.pixelSize: 10; color: Colors.fgMuted }
                     }
                 }
 

@@ -8,7 +8,7 @@ Item {
     property int size: Tokens.iconMd
     property bool filled: false
     property int weight: 400
-    property color color: Palette.fgPrimary
+    property color color: Colors.fgPrimary
 
     implicitWidth: size
     implicitHeight: size

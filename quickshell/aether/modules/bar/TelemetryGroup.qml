@@ -9,8 +9,8 @@ RowLayout {
 
     spacing: Tokens.s2
 
-    readonly property color telAccent: Config.moduleAccent("telemetry", Palette.secondary)
-    readonly property color wbAccent: Config.moduleAccent("wellbeing", Palette.tertiary)
+    readonly property color telAccent: Config.moduleAccent("telemetry", Colors.secondary)
+    readonly property color wbAccent: Config.moduleAccent("wellbeing", Colors.tertiary)
 
     // CPU / RAM / Temp clickable telemetry chip
     Rectangle {
@@ -18,7 +18,7 @@ RowLayout {
         implicitHeight: 28
         implicitWidth: telRow.implicitWidth + Tokens.s3
         radius: Tokens.radiusControl
-        color: tm.containsMouse || ShellState.activePanel === "procmon" ? Palette.surfaceHover : "transparent"
+        color: tm.containsMouse || ShellState.activePanel === "procmon" ? Colors.surfaceHover : "transparent"
         Behavior on color { enabled: Motion.enabled; ColorAnimation { duration: Motion.fast } }
 
         RowLayout {
@@ -28,23 +28,23 @@ RowLayout {
 
             RowLayout {
                 spacing: Tokens.s1
-                Icon { name: "memory"; size: Tokens.iconSm; color: SystemService.cpuUsage > 80 ? Palette.danger : root.telAccent }
+                Icon { name: "memory"; size: Tokens.iconSm; color: SystemService.cpuUsage > 80 ? Colors.danger : root.telAccent }
                 Text {
                     text: SystemService.cpuUsage + "%"
                     font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Medium
                     font.features: Tokens.tabularFeatures
-                    color: SystemService.cpuUsage > 80 ? Palette.danger : Palette.fgPrimary
+                    color: SystemService.cpuUsage > 80 ? Colors.danger : Colors.fgPrimary
                 }
             }
 
             RowLayout {
                 spacing: Tokens.s1
-                Icon { name: "storage"; size: Tokens.iconSm; color: Palette.fgMuted }
+                Icon { name: "storage"; size: Tokens.iconSm; color: Colors.fgMuted }
                 Text {
                     text: SystemService.ramUsage + "%"
                     font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
                     font.features: Tokens.tabularFeatures
-                    color: Palette.fgPrimary
+                    color: Colors.fgPrimary
                 }
             }
 
@@ -52,7 +52,7 @@ RowLayout {
                 text: SystemService.cpuTemp + "°"
                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
                 font.features: Tokens.tabularFeatures
-                color: SystemService.cpuTemp >= 78 ? Palette.danger : Palette.fgMuted
+                color: SystemService.cpuTemp >= 78 ? Colors.danger : Colors.fgMuted
             }
         }
 
@@ -98,7 +98,7 @@ RowLayout {
 
                     ctx.beginPath();
                     ctx.arc(8, 8, 6, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * Math.max(0.04, pct));
-                    ctx.strokeStyle = pct > 0.9 ? Palette.danger : col;
+                    ctx.strokeStyle = pct > 0.9 ? Colors.danger : col;
                     ctx.lineCap = "round";
                     ctx.stroke();
                 }
@@ -113,7 +113,7 @@ RowLayout {
                 }
                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs
                 font.features: Tokens.tabularFeatures
-                color: Palette.fgMuted
+                color: Colors.fgMuted
             }
         }
     }

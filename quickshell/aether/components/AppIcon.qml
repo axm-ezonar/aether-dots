@@ -39,9 +39,9 @@ Item {
         anchors.fill: parent
         radius: Math.max(4, Math.round(root.size * 0.25))
         visible: !img.visible
-        color: Palette.accentContainer
+        color: Colors.accentContainer
         border.width: 1
-        border.color: Palette.alpha(Palette.accent, 0.30)
+        border.color: Colors.alpha(Colors.accent, 0.30)
 
         Text {
             anchors.centerIn: parent
@@ -49,7 +49,7 @@ Item {
             font.family: Tokens.fontSans
             font.pixelSize: Math.max(10, Math.round(root.size * 0.48))
             font.weight: Font.Bold
-            color: Palette.fgOnAccentContainer
+            color: Colors.fgOnAccentContainer
         }
     }
 }

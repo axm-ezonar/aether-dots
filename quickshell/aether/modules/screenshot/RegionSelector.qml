@@ -85,7 +85,7 @@ PanelWindow {
         visible: root.dragging && root.selW > 4 && root.selH > 4
         x: root.selX; y: root.selY; width: root.selW; height: root.selH
         color: "transparent"
-        border.width: 2; border.color: root.recordMode ? Palette.danger : Palette.accent
+        border.width: 2; border.color: root.recordMode ? Colors.danger : Colors.accent
 
         Surface {
             anchors.bottom: parent.top; anchors.bottomMargin: Tokens.s2
@@ -96,7 +96,7 @@ PanelWindow {
                 id: dimTxt; anchors.centerIn: parent
                 text: root.selW + " × " + root.selH
                 font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.DemiBold
-                font.features: Tokens.tabularFeatures; color: Palette.fgPrimary
+                font.features: Tokens.tabularFeatures; color: Colors.fgPrimary
             }
         }
     }
@@ -131,12 +131,12 @@ PanelWindow {
             Text {
                 text: root.recordMode ? "Drag region to record" : "Drag region to capture"
                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.Medium
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
             }
             PillButton { icon: "fullscreen"; text: "Full"; compact: true; onClicked: root.capture("full", "") }
             PillButton { icon: "crop_square"; text: "Window"; compact: true; visible: !root.recordMode; onClicked: root.capture("window", "") }
             PillButton { icon: "edit"; text: "Annotate"; compact: true; visible: !root.recordMode; active: root.editAfter; onClicked: root.editAfter = !root.editAfter }
-            PillButton { icon: "videocam"; text: "Record"; compact: true; active: root.recordMode; accent: Palette.danger; onClicked: root.recordMode = !root.recordMode }
+            PillButton { icon: "videocam"; text: "Record"; compact: true; active: root.recordMode; accent: Colors.danger; onClicked: root.recordMode = !root.recordMode }
             IconButton { icon: "close"; buttonSize: 32; onClicked: ShellState.regionSelectorOpen = false }
         }
     }

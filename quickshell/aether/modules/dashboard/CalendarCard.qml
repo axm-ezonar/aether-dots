@@ -43,7 +43,7 @@ Surface {
                 horizontalAlignment: Text.AlignHCenter
                 text: Qt.formatDate(root.viewMonth, "MMMM yyyy")
                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.DemiBold
-                color: Palette.fgPrimary
+                color: Colors.fgPrimary
                 MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: root.viewMonth = new Date() }
             }
             IconButton { icon: "chevron_right"; buttonSize: 28; iconSize: Tokens.iconSm; onClicked: root.shiftMonth(1) }
@@ -61,7 +61,7 @@ Surface {
                     horizontalAlignment: Text.AlignHCenter
                     text: modelData
                     font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; font.weight: Font.Medium
-                    color: Palette.fgMuted
+                    color: Colors.fgMuted
                 }
             }
         }
@@ -80,7 +80,7 @@ Surface {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     radius: Tokens.radiusControl
-                    color: modelData.isToday ? Palette.accent : "transparent"
+                    color: modelData.isToday ? Colors.accent : "transparent"
 
                     Text {
                         anchors.centerIn: parent
@@ -88,7 +88,7 @@ Surface {
                         font.family: Tokens.fontMono; font.pixelSize: Tokens.textSm
                         font.weight: modelData.isToday ? Font.Bold : Font.Normal
                         font.features: Tokens.tabularFeatures
-                        color: modelData.isToday ? Palette.fgOnAccent : Palette.fgPrimary
+                        color: modelData.isToday ? Colors.fgOnAccent : Colors.fgPrimary
                     }
                 }
             }

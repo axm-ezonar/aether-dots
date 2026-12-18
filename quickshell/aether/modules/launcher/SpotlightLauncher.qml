@@ -144,7 +144,7 @@ PanelWindow {
 
     Rectangle {
         anchors.fill: parent
-        color: Palette.scrim
+        color: Colors.scrim
         MouseArea { anchors.fill: parent; onClicked: ShellState.closeAll() }
     }
 
@@ -170,17 +170,17 @@ PanelWindow {
                 Layout.preferredHeight: 48
                 elevation: 3
                 radius: Tokens.innerRadius(Tokens.radiusOuter, Tokens.s4)
-                borderAccent: Palette.alpha(Palette.accent, 0.55)
+                borderAccent: Colors.alpha(Colors.accent, 0.55)
 
                 RowLayout {
                     anchors.fill: parent; anchors.leftMargin: Tokens.s4; anchors.rightMargin: Tokens.s3; spacing: Tokens.s3
-                    Icon { name: "search"; size: Tokens.iconLg; color: Palette.accent }
+                    Icon { name: "search"; size: Tokens.iconLg; color: Colors.accent }
                     TextInput {
                         id: searchInput
                         Layout.fillWidth: true
-                        color: Palette.fgPrimary
+                        color: Colors.fgPrimary
                         font.family: Tokens.fontSans; font.pixelSize: Tokens.textLg; font.weight: Font.Medium
-                        selectionColor: Palette.accent; selectedTextColor: Palette.fgOnAccent
+                        selectionColor: Colors.accent; selectedTextColor: Colors.fgOnAccent
                         onTextChanged: { root.query = text; root.selectedIndex = 0; }
                         Keys.onEscapePressed: ShellState.closeAll()
                         Keys.onDownPressed: root.selectedIndex = Math.min(Math.max(0, root.results.length - 1), root.selectedIndex + 1)
@@ -190,7 +190,7 @@ PanelWindow {
                     }
                     Icon {
                         visible: searchInput.text !== ""
-                        name: "close"; size: Tokens.iconSm; color: Palette.fgMuted
+                        name: "close"; size: Tokens.iconSm; color: Colors.fgMuted
                         MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: searchInput.text = "" }
                     }
                 }
@@ -198,7 +198,7 @@ PanelWindow {
                     anchors.verticalCenter: parent.verticalCenter; anchors.left: parent.left; anchors.leftMargin: 48
                     visible: searchInput.text === ""
                     text: "Applications, math (=2*16), >command, g/gh/aw search..."
-                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Palette.fgMuted
+                    font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; color: Colors.fgMuted
                 }
             }
 
@@ -208,7 +208,7 @@ PanelWindow {
                 PillButton { icon: "apps"; text: "Applications"; compact: true; active: root.modeTab === "apps"; onClicked: root.modeTab = "apps" }
                 PillButton { icon: "wallpaper"; text: "Wallpapers"; compact: true; active: root.modeTab === "wallpapers"; onClicked: root.modeTab = "wallpapers" }
                 Item { Layout.fillWidth: true }
-                Text { text: "Tab to switch · Esc to close"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; color: Palette.fgMuted }
+                Text { text: "Tab to switch · Esc to close"; font.family: Tokens.fontMono; font.pixelSize: Tokens.textXs; color: Colors.fgMuted }
             }
 
             ListView {
@@ -227,9 +227,9 @@ PanelWindow {
                     height: 48
                     radius: Tokens.radiusControl
                     readonly property bool selected: index === root.selectedIndex
-                    color: selected ? Palette.accentContainer : (rm.containsMouse ? Palette.surfaceHover : "transparent")
+                    color: selected ? Colors.accentContainer : (rm.containsMouse ? Colors.surfaceHover : "transparent")
                     border.width: selected ? 1 : 0
-                    border.color: Palette.alpha(Palette.accent, 0.45)
+                    border.color: Colors.alpha(Colors.accent, 0.45)
 
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: Tokens.s3; anchors.rightMargin: Tokens.s3; spacing: Tokens.s3
@@ -242,15 +242,15 @@ PanelWindow {
                             Text {
                                 Layout.fillWidth: true; text: modelData.title
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textMd; font.weight: Font.Medium
-                                color: selected ? Palette.fgOnAccentContainer : Palette.fgPrimary; elide: Text.ElideRight
+                                color: selected ? Colors.fgOnAccentContainer : Colors.fgPrimary; elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true; text: modelData.subtitle
                                 font.family: Tokens.fontSans; font.pixelSize: Tokens.textXs
-                                color: Palette.fgMuted; elide: Text.ElideRight
+                                color: Colors.fgMuted; elide: Text.ElideRight
                             }
                         }
-                        Icon { visible: selected; name: "keyboard_return"; size: Tokens.iconSm; color: Palette.accent }
+                        Icon { visible: selected; name: "keyboard_return"; size: Tokens.iconSm; color: Colors.accent }
                     }
 
                     MouseArea {
@@ -276,13 +276,13 @@ PanelWindow {
                     width: 152; height: 100
                     Rectangle {
                         anchors.fill: parent; anchors.margins: Tokens.s1; radius: Tokens.radiusControl; clip: true
-                        color: Palette.surfaceRaised
+                        color: Colors.surfaceRaised
                         border.width: modelData.path === Config.wallpaperCurrent ? 2 : 1
-                        border.color: modelData.path === Config.wallpaperCurrent ? Palette.accent : Palette.borderHairline
+                        border.color: modelData.path === Config.wallpaperCurrent ? Colors.accent : Colors.borderHairline
                         Image { anchors.fill: parent; source: modelData.thumb ? ("file://" + modelData.thumb) : ""; sourceSize: Qt.size(300, 200); fillMode: Image.PreserveAspectCrop; asynchronous: true }
                         MouseArea {
                             anchors.fill: parent; cursorShape: Qt.PointingHandCursor
-                            onClicked: { Config.setValue("wallpaper.current", modelData.path); Palette.apply("adaptive", modelData.path); ShellState.closeAll(); }
+                            onClicked: { Config.setValue("wallpaper.current", modelData.path); Colors.apply("adaptive", modelData.path); ShellState.closeAll(); }
                         }
                     }
                 }
@@ -294,8 +294,8 @@ PanelWindow {
     Component {
         id: symComp
         Rectangle {
-            width: 28; height: 28; radius: Tokens.radiusControl; color: Palette.accentContainer
-            Icon { anchors.centerIn: parent; name: itemData.icon || "search"; size: Tokens.iconMd; color: Palette.fgOnAccentContainer }
+            width: 28; height: 28; radius: Tokens.radiusControl; color: Colors.accentContainer
+            Icon { anchors.centerIn: parent; name: itemData.icon || "search"; size: Tokens.iconMd; color: Colors.fgOnAccentContainer }
         }
     }
 
